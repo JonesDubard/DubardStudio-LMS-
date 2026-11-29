@@ -185,10 +185,10 @@ SELECT rls_test.eq('refused calls left no school and no audit row',
 
 SELECT public.provision_tenant('  New School ', 'New-School', 'Ama K.', 'Ama@NewSchool.org',
   'f0000000-0000-0000-0000-000000000001');
-SELECT rls_test.is('school created with trimmed name, lowercase subdomain, trial, provisioning',
+SELECT rls_test.is('school created with trimmed name, lowercase subdomain, trial, not_started',
   (SELECT name || '|' || subdomain || '|' || subscription_status || '|' || onboarding_status || '|' || contact_email
    FROM public.tenants WHERE subdomain = 'new-school'),
-  'New School|new-school|trial|provisioning|ama@newschool.org');
+  'New School|new-school|trial|not_started|ama@newschool.org');
 SELECT rls_test.is('default colours set',
   (SELECT primary_color || ' ' || secondary_color FROM public.tenants WHERE subdomain = 'new-school'), '#1F3A5F #F2A900');
 SELECT rls_test.eq('no classes or subjects yet',
