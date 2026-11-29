@@ -87,9 +87,10 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA rls_test TO anon, authenticated, servic
 -- Files for the photo tests (inserted as the owner, so no storage or helper is needed).
 INSERT INTO public.files (id, tenant_id, storage_path, original_name, mime_type, size_bytes)
 VALUES
-  ('f1000000-0000-4000-8000-000000000001', :'school1', :'school1' || '/avatars/x/face.png',  'face.png',  'image/png',       100),
+  ('f1000000-0000-4000-8000-000000000001', :'school1', :'school1' || '/avatars/a1000000-0000-4000-8000-000000000002/face.png', 'face.png', 'image/png', 100),
+  ('f1000000-0000-4000-8000-000000000003', :'school1', :'school1' || '/avatars/a1000000-0000-4000-8000-000000000003/face.png', 'face.png', 'image/png', 100),
   ('f1000000-0000-4000-8000-000000000002', :'school1', :'school1' || '/materials/x/a.pdf',   'a.pdf',     'application/pdf', 100),
-  ('f2000000-0000-4000-8000-000000000001', :'school2', :'school2' || '/avatars/x/face.png',  'face.png',  'image/png',       100);
+  ('f2000000-0000-4000-8000-000000000001', :'school2', :'school2' || '/avatars/a2000000-0000-4000-8000-000000000002/face.png', 'face.png', 'image/png', 100);
 
 -- ---------------------------------------------------------------------------
 -- A teacher edits their own profile
@@ -108,6 +109,8 @@ SELECT rls_test.is('teacher can remove their own photo',
 
 SELECT rls_test.refused('photo must be an image (a PDF is refused)',
   $$UPDATE public.profiles SET photo_file_id = 'f1000000-0000-4000-8000-000000000002' WHERE id = 'a1000000-0000-4000-8000-000000000002'$$, 'invalid_photo');
+SELECT rls_test.refused('someone else''s photo (a student''s) is refused',
+  $$UPDATE public.profiles SET photo_file_id = 'f1000000-0000-4000-8000-000000000003' WHERE id = 'a1000000-0000-4000-8000-000000000002'$$, 'invalid_photo');
 SELECT rls_test.refused('photo from another school is refused',
   $$UPDATE public.profiles SET photo_file_id = 'f2000000-0000-4000-8000-000000000001' WHERE id = 'a1000000-0000-4000-8000-000000000002'$$, 'invalid_photo');
 
