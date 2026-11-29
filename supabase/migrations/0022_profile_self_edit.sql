@@ -1,12 +1,12 @@
 -- 0022: users edit their own profile (US-005)
 --   1. photo_file_id          the profile photo: a row in public.files (uploaded with the NF-03 helper)
---   2. RLS policy             a user can update only their own profiles row (US-005.1)
+--   2. RLS policy             profiles_self_update: a user can update only their own profiles row (US-005.1)
 --   3. Column grants          only full_name, phone and photo_file_id can be changed by a signed-in
 --                             user; never tenant_id, status, email, student_number or id (US-005.2).
 --                             This replaces whatever UPDATE rights the signed-in role had before
 --                             (0011 granted email and not phone).
---   4. check_profile_photo()  the photo must be an image row of the user's own school, so a user can't
---                             point their profile at another school's file
+--   4. check_profile_photo()  the photo must be an image in the user's own avatars folder, so a user can't
+--                             point their profile at another school's file or at someone else's photo
 --   5. sync_profile_email()   copies the confirmed email from auth.users to profiles (US-005.4).
 --                             auth.users.email changes only after the user confirms the new address,
 --                             so profiles.email follows Supabase Auth, never the other way round.
@@ -29,14 +29,17 @@ ALTER TABLE public.profiles
 
 -- ---------------------------------------------------------------------------
 -- 2. Who: only your own row.
---    Other UPDATE policies on profiles are combined with this one (OR), so any older
---    policy that lets someone update other people's rows must be dropped or narrowed
---    in this migration. List them with:
---      select policyname, qual from pg_policies where tablename = 'profiles' and cmd in ('UPDATE','ALL');
+--    profiles already has an own-row update policy, profiles_self_update (the 0008 test
+--    "no leftover broad policy on profiles" lists the exact policy names). It is replaced
+--    here under the same name, so the policy list does not change. Look at the old one first
+--    and keep any extra condition it has:
+--      select qual, with_check from pg_policies where tablename = 'profiles' and policyname = 'profiles_self_update';
+--    Other UPDATE policies on profiles are combined with this one (OR), so any that lets
+--    someone update other people's rows must be dropped or narrowed in this migration.
 -- ---------------------------------------------------------------------------
 
-DROP POLICY IF EXISTS profiles_update_own ON public.profiles;
-CREATE POLICY profiles_update_own ON public.profiles
+DROP POLICY IF EXISTS profiles_self_update ON public.profiles;
+CREATE POLICY profiles_self_update ON public.profiles
   FOR UPDATE TO authenticated
   USING (id = (SELECT auth.uid()))
   WITH CHECK (id = (SELECT auth.uid()));
@@ -50,9 +53,8 @@ REVOKE UPDATE ON public.profiles FROM authenticated, anon;
 GRANT UPDATE (full_name, phone, photo_file_id) ON public.profiles TO authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. The photo must be an image in the user's own school.
---    (Tighten to "uploaded by this user" once the helper has an avatars upload type
---    with a per-user folder, as submissions have.)
+-- 4. The photo must be an image in the user's own avatars folder:
+--    {tenant_id}/avatars/{user_id}/... (what the upload helper writes for type avatars).
 -- ---------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.check_profile_photo()
@@ -67,8 +69,9 @@ BEGIN
     WHERE f.id = NEW.photo_file_id
       AND f.tenant_id = NEW.tenant_id
       AND f.mime_type LIKE 'image/%'
+      AND f.storage_path LIKE NEW.tenant_id::text || '/avatars/' || NEW.id::text || '/%'
   ) THEN
-    RAISE EXCEPTION 'invalid_photo: the photo must be an image in your own school'
+    RAISE EXCEPTION 'invalid_photo: the photo must be an image you uploaded as your profile photo'
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
