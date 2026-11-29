@@ -175,6 +175,19 @@ export function schoolScope(db: SupabaseClient, tenantId: string) {
       return db.from(table).update(values).eq(key(table), tenantId);
     },
     delete: (table: string) => db.from(table).delete().eq(key(table), tenantId),
+    /**
+     * Calls a database function that takes p_tenant_id. The school is always this scope's school;
+     * a caller cannot pass another one.
+     */
+    rpc: (fn: string, args: Record<string, unknown> = {}) => {
+      if ("p_tenant_id" in args)
+        throw new HttpError(
+          500,
+          "internal",
+          "refused: the school is set by the scope",
+        );
+      return db.rpc(fn, { ...args, p_tenant_id: tenantId });
+    },
   };
 }
 
