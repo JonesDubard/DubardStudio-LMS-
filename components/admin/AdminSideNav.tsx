@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileNavBar } from "@/components/shared/MobileNavDrawer";
+import { NavIconBadge } from "@/components/shared/NavIconBadge";
 import { PersonaShell } from "@/components/shared/PersonaShell";
 import { SchoolMark } from "@/components/shared/SchoolMark";
 import { SignOutButton } from "@/components/shared/SignOutButton";
@@ -88,7 +89,7 @@ export function AdminSideNav({
       sidebar={
         <aside className={desktopSideNav} aria-label="School Admin">
           <div className="mb-6 flex flex-col items-center lg:mb-8 lg:items-start lg:px-2">
-            <SchoolMark src={logoUrl} />
+            <SchoolMark src={logoUrl} schoolName={schoolName} />
             <p className={`mt-3 text-xs font-medium text-ink-muted ${navLabel}`}>{portalLabel}</p>
             <p className={`font-semibold tracking-tight text-ink ${navLabel}`}>{schoolName}</p>
           </div>
@@ -102,7 +103,7 @@ export function AdminSideNav({
         <MobileNavBar
           title={schoolName}
           subtitle={portalLabel}
-          renderLogo={() => <SchoolMark src={logoUrl} />}
+          renderLogo={() => <SchoolMark src={logoUrl} schoolName={schoolName} />}
           items={items}
         />
       }
@@ -120,7 +121,6 @@ function DesktopLinks({
   return (
     <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
       {items.map((item) => {
-        const Icon = item.icon;
         return (
           <Link
             key={item.href}
@@ -129,7 +129,7 @@ function DesktopLinks({
             title={item.label}
             aria-current={item.active ? "page" : undefined}
           >
-            <Icon size={18} strokeWidth={1.75} aria-hidden />
+            <NavIconBadge icon={item.icon} active={item.active} />
             <span className={navLabel}>{item.label}</span>
           </Link>
         );

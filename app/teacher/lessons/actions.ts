@@ -76,6 +76,7 @@ function isSessionFailure(
 function revalidateLessons(lessonId?: string) {
   revalidatePath("/teacher/home");
   revalidatePath("/teacher/lessons");
+  revalidatePath("/teacher/library");
   revalidatePath("/teacher/lessons/new");
   if (lessonId) revalidatePath(`/teacher/lessons/${lessonId}`);
 }
@@ -99,7 +100,6 @@ export async function createLesson(
   const course = courses.find((row) => row.id === parsed.data.course_id);
   if (!course) return fail("Choose a course you are assigned to.");
 
-  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("lessons")
     .insert({
@@ -107,8 +107,8 @@ export async function createLesson(
       course_id: parsed.data.course_id,
       title: parsed.data.title,
       description: blankToNull(parsed.data.description),
+      is_reusable: parsed.data.is_reusable,
       status: publish ? "published" : "draft",
-      published_at: publish ? now : null,
       created_by: session.userId,
     })
     .select("id")
@@ -144,17 +144,17 @@ export async function updateLesson(
   const changes: {
     title: string;
     description: string | null;
+    is_reusable: boolean;
     updated_at: string;
     status?: "published";
-    published_at?: string;
   } = {
     title: parsed.data.title,
     description: blankToNull(parsed.data.description),
+    is_reusable: parsed.data.is_reusable,
     updated_at: now,
   };
   if (publish) {
     changes.status = "published";
-    changes.published_at = now;
   }
 
   const { data, error } = await supabase
@@ -210,7 +210,6 @@ export async function duplicateLesson(
       title: lesson.title,
       description: lesson.description,
       status: "draft",
-      published_at: null,
       created_by: session.userId,
     })
     .select("id")
@@ -271,6 +270,7 @@ const MATERIAL_FILE_TYPES = new Set([
   "image/webp",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 const MATERIAL_FILE_LIMIT = 10 * 1024 * 1024;
 const materialUrlSchema = z.string().trim().url("Enter a valid link.").max(2000);
@@ -322,7 +322,7 @@ export async function addLessonFile(
   if (!(file instanceof File) || file.size <= 0) return fail("Choose a file to attach.");
   if (file.size > MATERIAL_FILE_LIMIT) return fail("That file is larger than 10 MB.");
   if (!MATERIAL_FILE_TYPES.has(file.type)) {
-    return fail("Use a PDF, Word document, or JPEG, PNG, or WebP image.");
+    return fail("Use a PDF, Word or PowerPoint document, or JPEG, PNG, or WebP image.");
   }
 
   const supabase = await createClient();
@@ -332,7 +332,7 @@ export async function addLessonFile(
   if ("ok" in lesson) return lesson;
 
   const fileId = crypto.randomUUID();
-  const storagePath = `${session.tenantId}/lessons/${lesson.id}/${fileId}/${safeFileName(file.name)}`;
+  const storagePath = `${session.tenantId}/${lesson.id}/${fileId}-${safeFileName(file.name)}`;
   const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
     contentType: file.type,
     upsert: false,
