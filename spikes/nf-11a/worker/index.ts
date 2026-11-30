@@ -5,10 +5,11 @@
 // time, for up to 20 seconds. For each row it asks the database to do the row.
 // When a batch is finished it tells the database, which removes it from the queue.
 // If it crashes in the middle, the batch is NOT removed, so it comes back after 30 s.
+// A row that keeps crashing it is skipped after 3 tries; the rest of the batch still runs.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const RUN_FOR_MS = 20_000; // stop taking new batches after 20 s (Edge Functions have a time limit)
-const HIDE_BATCH_SECONDS = 30; // how long a taken batch stays hidden from other workers
+const RUN_FOR_MS = 20_000; // 
+const HIDE_BATCH_SECONDS = 30;
 
 const db = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -18,7 +19,7 @@ const db = createClient(
 
 type Batch = {
     msg_id: number;
-    read_ct: number; // 1 on the first try, 2 on the second, ...
+    read_ct: number;
     job_id: string;
     first_row: number;
     last_row: number;
@@ -37,12 +38,19 @@ Deno.serve(async () => {
         const batch = data as Batch;
 
         for (let row = batch.first_row; row <= batch.last_row; row++) {
+            const { data: start, error: startError } = await db.rpc("nf11a_start_row", {
+                p_job_id: batch.job_id,
+                p_row_no: row,
+            });
+            if (startError) throw new Error(`start row ${row} failed: ${startError.message}`);
+            if (start !== "go") continue;
+
             // Test 1: crash once, halfway through the job, on the first try only.
             if (row === batch.crash_at_row && batch.read_ct === 1) {
                 console.log(`Simulated crash at row ${row} (batch ${batch.first_row}-${batch.last_row})`);
                 throw new Error("simulated crash");
             }
-            // Test 2: a row that crashes the worker every time.
+            // Test 3: a row that crashes the worker every time.
             if (row === batch.poison_row) {
                 console.log(`Poison row ${row}, try ${batch.read_ct}`);
                 throw new Error("poison row");

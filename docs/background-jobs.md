@@ -1,4 +1,4 @@
--# How background jobs run (NF-11a decision)
+# How background jobs run (NF-11a decision)
  
 Status: proposed, waiting for review. Issue #33. Source: PRD NFR-6.6.2; Tech Review sections 8 and 12 ("Background jobs: spike needed").
  
@@ -10,7 +10,7 @@ Big jobs (CSV imports and bulk invites first, later course carry-forward and the
 2. **pg_cron** checks every 10 seconds whether the queue has work. Only if it does, it calls a **worker Edge Function**.
 3. The worker takes one batch at a time. A taken batch is hidden for 60 seconds. When the batch is finished, the worker deletes it from the queue. If the worker crashes, the batch is not deleted, so it comes back by itself and another worker picks it up.
 4. Each row is marked done or failed (with a reason) in its own small transaction, and a retried batch skips rows that are already done. That is how a row is never done twice.
-5. A batch that has failed **3 times** is given up. Its remaining rows are marked failed with "batch failed 3 times", and the job carries on with the next batch.
+5. **One bad row never fails the whole batch.** A row with bad data is marked failed with its reason, and the worker goes on to the next row. A row that crashes the worker is counted each time it is started. After **3 tries** it is marked failed ("crashed the worker 3 times, skipped"), and the rest of its batch carries on. Rows that were already done stay done and are never counted as failed. As a safety net, a batch that comes back more than 5 times is given up, and only its rows that are still pending are marked failed.
 We do **not** need the fallback (a plain Edge Function plus a jobs table and no queue), because pgmq passed the test.
  
 **Why this and not something else**
@@ -26,7 +26,7 @@ Prototype: `spikes/nf-11a/` (throwaway, local only; see the comments in each fil
 |---|---|
 | 1,000 rows, 14 bad, simulated crash at row 521 | PASS (all 5 checks), 38 seconds from start to completed. The crashed batch 501-550 came back by itself 30 s later ("try 2"), and the 20 rows done before the crash were skipped. |
 | Same, worker really killed (Ctrl+C) in the middle | Not run. Test 1's crash already covers it: an unfinished batch comes back the same way, however the worker stops. |
-| A row that crashes the worker every time (row 733) | Checked on plain Postgres with a simulated worker while writing the prototype: the batch was given up after 3 tries, and 31 rows failed with a reason (14 bad plus rows 733 to 750), all checks PASS. Not re-run on the local Supabase stack. |
+| A row that crashes the worker every time (row 733) | After Gloria's review: only row 733 fails ("crashed the worker 3 times, skipped"). Rows 734 to 749 in the same batch are still done, so 15 failed (14 bad + row 733), all checks PASS. Checked on plain Postgres with a simulated worker, not re-run on the local Supabase stack. |
 | Every good row done once | PASS: 986 done, 0 done twice |
 | Bad rows recorded with a reason | PASS: 14 failed, each with a reason ("email is missing" or "email is not valid: ...") |
 | Progress readable as "x of y" | PASS: readable while running ("970 of 1000 rows processed (956 done, 14 failed) - processing") and at the end |
@@ -42,7 +42,7 @@ Prototype: `spikes/nf-11a/` (throwaway, local only; see the comments in each fil
 | Setting | Value | Why |
 |---|---|---|
 | Batch size | 50 rows | Small enough to finish well inside one worker call, big enough that 1,000 rows is only 20 batches. |
-| Retries | 3 tries per batch, then give up with a reason | A bad batch must not block the job forever. |
+| Retries | 3 tries per row, then skip that row with a reason; a batch gives up after 5 | One bad row must not block the other rows or the job. |
 | Batch hidden for | 60 seconds | Must be longer than one batch takes. Check this again in NF-11b once real emails are sent. |
 | Timer | every 10 seconds, only when the queue has work | Fast enough for an admin watching progress, free when idle. |
 | Worker run time | at most 5 batches per call (250 rows), then stop | Stays under the CPU limit (see below). The next timer tick carries on. |
@@ -58,6 +58,6 @@ The prototype used a 5-second timer and 30 seconds hidden, only so the test fini
 - **School safety:** the worker uses the service role, so every query in it must filter by the job's `tenant_id`.
 - **Who may start a job:** only a School Admin of that school, the same rule as the `import_jobs` read policy in MIG-0008. The worker itself never trusts anything from the caller, only the job row.
 - **Starting faster (optional):** the request that queues the job can also call the worker once right away, so the admin doesn't wait for the next timer tick. The timer is still the safety net.
-- **Open question for the team:** do we need `import_job_rows`, or is it enough to re-read the CSV from storage for each batch, rely on the invitations "one pending invite per email" rule so a retry can't invite twice, and keep failures only in `error_report`? That has one table fewer, but no per-row status to check against.
-- **Open question for the team:** carry-forward (US-053a) and the digest (US-080a) can use the same queue. Do they get their own job table, or do we make `import_jobs` a general `jobs` table now?
+- **Why a per-row table, and not just re-reading the CSV:** we keep `import_job_rows`. Without a status per row, a retried batch can't skip the rows it already did. The invite "one pending invite per email" rule would stop double invites, but adding a student to a class twice has no such guard. Skipping one bad row after 3 tries needs a try count per row, and the final report needs a reason for each failed row.
+- **Open question for the team (Jones, Gloria):** carry-forward (US-053a) and the digest (US-080a) need the same machinery. Proposal: turn `import_jobs` into a general `jobs` table now (`kind`, `status`, counters, `created_by`, plus a `details` jsonb for CSV-only fields like `source_path`), with one `job_rows` table. It is cheapest now, before any real data exists. It means changing the `invitations.import_job_id` link and the read policy (School Admins read their own school's jobs, the worker uses the service role).
  
