@@ -350,15 +350,27 @@ export async function addLessonFile(
   });
   if (uploaded.error) return fail(uploaded.error.message);
 
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    await supabase.storage.from("tenant-files").remove([storagePath]);
+    return fail("You need to sign in again.");
+  }
+
   const filePayload = {
     id: fileId,
-    tenant_id: session.tenantId,
+    tenant_id: tenantId,
     storage_path: storagePath,
     original_name: file.name.slice(0, 200),
     mime_type: file.type,
     size_bytes: file.size,
-    uploaded_by: session.userId,
+    uploaded_by: user.id,
   };
+  console.log("AUTH USER:", user?.id);
+  console.log("TENANT ID TO INSERT:", tenantId);
+  console.log("UPLOADED BY TO INSERT:", user?.id);
   const inserted = await supabase
     .from("files")
     .insert(filePayload)
@@ -366,7 +378,10 @@ export async function addLessonFile(
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(inserted.error?.message ?? "The file was not saved.");
+    const insertErrorMessage = inserted.error?.message ?? "The file was not saved.";
+    return fail(
+      `DB Error: ${insertErrorMessage}. Debug: User=${user.id}, Tenant=${tenantId}, Path=${storagePath}`,
+    );
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
