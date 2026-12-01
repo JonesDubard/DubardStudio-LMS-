@@ -340,20 +340,17 @@ export async function addLessonFile(
   if ("ok" in lesson) return lesson;
 
   const fileId = crypto.randomUUID();
-  const storagePath = `${session.tenantId}/${lesson.id}/${fileId}-${safeFileName(file.name)}`;
-  console.log("Uploading lesson material", {
-    file_size: file.size,
-    file_type: file.type,
-    tenant_id: session.tenantId,
-    lesson_id: lesson.id,
-  });
+  const tenantId = session.tenantId;
+  const targetLessonId = lesson.id;
+  const filename = `${fileId}-${safeFileName(file.name)}`;
+  const storagePath = `${tenantId}/${targetLessonId}/${filename}`;
   const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
     contentType: file.type,
     upsert: false,
   });
   if (uploaded.error) return fail(uploaded.error.message);
 
-  const fileRecord = {
+  const filePayload = {
     id: fileId,
     tenant_id: session.tenantId,
     storage_path: storagePath,
@@ -362,16 +359,9 @@ export async function addLessonFile(
     size_bytes: file.size,
     uploaded_by: session.userId,
   };
-  console.log("Inserting lesson file metadata", fileRecord);
-  console.log("Lesson file RLS claim context", {
-    jwt_tenant_id: session.tenantId,
-    tenant_id_matches_jwt: fileRecord.tenant_id === session.tenantId,
-    jwt_app_roles: session.appRoles,
-    auth_user_id: session.userId,
-  });
   const inserted = await supabase
     .from("files")
-    .insert(fileRecord)
+    .insert(filePayload)
     .select("id")
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
