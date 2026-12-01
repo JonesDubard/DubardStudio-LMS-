@@ -333,6 +333,12 @@ export async function addLessonFile(
 
   const fileId = crypto.randomUUID();
   const storagePath = `${session.tenantId}/${lesson.id}/${fileId}-${safeFileName(file.name)}`;
+  console.log("Uploading lesson material", {
+    file_size: file.size,
+    file_type: file.type,
+    tenant_id: session.tenantId,
+    lesson_id: lesson.id,
+  });
   const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
     contentType: file.type,
     upsert: false,
@@ -354,7 +360,7 @@ export async function addLessonFile(
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(inserted.error ? dbMessage(inserted.error) : "The file was not saved.");
+    return fail(inserted.error?.message ?? "The file was not saved.");
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
@@ -379,7 +385,7 @@ export async function addLessonFile(
   if (material.error || !material.data?.length) {
     await supabase.from("files").delete().eq("id", fileId);
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(material.error ? dbMessage(material.error) : "The material was not added.");
+    return fail(material.error?.message ?? "The material was not added.");
   }
 
   revalidateLessons(lesson.id);

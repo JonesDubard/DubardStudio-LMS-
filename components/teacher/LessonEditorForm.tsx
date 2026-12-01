@@ -141,7 +141,7 @@ function LessonMaterials({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/webp"
+          accept=".pdf,.docx,.pptx,.jpg,.png"
           className="block min-w-0 flex-1 text-sm"
           onChange={(event) => onFileChange(event.currentTarget.files?.[0] ?? null)}
         />
