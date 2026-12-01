@@ -368,9 +368,6 @@ export async function addLessonFile(
     size_bytes: file.size,
     uploaded_by: user.id,
   };
-  console.log("AUTH USER:", user?.id);
-  console.log("TENANT ID TO INSERT:", tenantId);
-  console.log("UPLOADED BY TO INSERT:", user?.id);
   const inserted = await supabase
     .from("files")
     .insert(filePayload)
@@ -378,10 +375,7 @@ export async function addLessonFile(
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    const insertErrorMessage = inserted.error?.message ?? "The file was not saved.";
-    return fail(
-      `DB Error: ${insertErrorMessage}. Debug: User=${user.id}, Tenant=${tenantId}, Path=${storagePath}`,
-    );
+    return fail("Failed to upload file. Please try again.");
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
