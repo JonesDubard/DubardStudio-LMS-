@@ -95,6 +95,11 @@ export function TeacherSideNav({
     icon: item.icon,
     active: item.match(pathname),
   }));
+  const dockItems = items.filter((item) =>
+    ["/teacher/home", "/teacher/lessons", "/teacher/assignments", "/teacher/grading"].includes(
+      item.href,
+    ),
+  );
 
   return (
     <PersonaShell
@@ -134,10 +139,11 @@ export function TeacherSideNav({
           subtitle={teacherName ? portalLabel : undefined}
           renderLogo={() => <SchoolMark src={logoUrl} schoolName={schoolName} />}
           items={items}
+          dockItems={dockItems}
         />
       }
     >
-      {children}
+      <div className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
     </PersonaShell>
   );
 }
