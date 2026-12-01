@@ -48,11 +48,15 @@ export function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className={rowClassName ? "" : "divide-y divide-line"}>
           {rows.map((row) => (
             <tr
               key={row.id}
-              className={`transition-colors duration-150 hover:bg-surface-muted ${rowClassName ?? ""}`.trim()}
+              className={
+                rowClassName
+                  ? `transition-colors duration-150 ${rowClassName}`
+                  : "transition-colors duration-150 hover:bg-surface-muted"
+              }
             >
               {row.cells.map((cell, index) => (
                 <td

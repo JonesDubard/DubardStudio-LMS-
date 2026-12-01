@@ -48,7 +48,7 @@ function wroteRows(
 async function requireSession(
   supabase: SupabaseClient,
 ): Promise<
-  { userId: string; tenantId: string } | { ok: false; error: string }
+  { userId: string; tenantId: string; appRoles: string[] } | { ok: false; error: string }
 > {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
@@ -62,13 +62,15 @@ async function requireSession(
     return fail("You need to sign in again.");
   }
 
-  const { tenantId } = readAccessTokenClaims(accessToken);
+  const { tenantId, app_roles: appRoles } = readAccessTokenClaims(accessToken);
   if (!tenantId) return fail("This session has no school.");
-  return { userId: userData.user.id, tenantId };
+  return { userId: userData.user.id, tenantId, appRoles };
 }
 
 function isSessionFailure(
-  value: { userId: string; tenantId: string } | { ok: false; error: string },
+  value:
+    | { userId: string; tenantId: string; appRoles: string[] }
+    | { ok: false; error: string },
 ): value is { ok: false; error: string } {
   return "ok" in value;
 }
@@ -294,7 +296,10 @@ async function assignedLesson(
   const lesson = await getLessonById(supabase, lessonId);
   if (!lesson) return fail("The lesson was not found.");
   const courses = await getTeacherCourses(supabase);
-  if (!courses.some((course) => course.id === lesson.course_id)) {
+  if (
+    lesson.created_by !== session.userId &&
+    !courses.some((course) => course.id === lesson.course_id)
+  ) {
     return fail("The lesson was not found.");
   }
   return lesson;
@@ -328,6 +333,9 @@ export async function addLessonFile(
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if (isSessionFailure(session)) return session;
+  if (!session.appRoles.includes("teacher")) {
+    return fail("Your signed-in session is missing the teacher role. Sign out and sign in again.");
+  }
   const lesson = await assignedLesson(supabase, session, lessonId);
   if ("ok" in lesson) return lesson;
 
@@ -345,17 +353,25 @@ export async function addLessonFile(
   });
   if (uploaded.error) return fail(uploaded.error.message);
 
+  const fileRecord = {
+    id: fileId,
+    tenant_id: session.tenantId,
+    storage_path: storagePath,
+    original_name: file.name.slice(0, 200),
+    mime_type: file.type,
+    size_bytes: file.size,
+    uploaded_by: session.userId,
+  };
+  console.log("Inserting lesson file metadata", fileRecord);
+  console.log("Lesson file RLS claim context", {
+    jwt_tenant_id: session.tenantId,
+    tenant_id_matches_jwt: fileRecord.tenant_id === session.tenantId,
+    jwt_app_roles: session.appRoles,
+    auth_user_id: session.userId,
+  });
   const inserted = await supabase
     .from("files")
-    .insert({
-      id: fileId,
-      tenant_id: session.tenantId,
-      storage_path: storagePath,
-      original_name: file.name.slice(0, 200),
-      mime_type: file.type,
-      size_bytes: file.size,
-      uploaded_by: session.userId,
-    })
+    .insert(fileRecord)
     .select("id")
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
