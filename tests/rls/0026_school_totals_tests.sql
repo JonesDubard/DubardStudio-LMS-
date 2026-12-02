@@ -1,6 +1,6 @@
--- Tests for 0020 (US-009.3): the totals match the schools in the table.
--- Run on a database with 0001-0020 applied; rolled back at the end.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0020_school_totals_tests.sql
+-- Tests for 0026 (US-009.3): the totals match the schools in the table.
+-- Run on a database with 0001-0026 applied; rolled back at the end.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0026_school_totals_tests.sql
 \pset tuples_only on
 \pset format unaligned
 BEGIN;

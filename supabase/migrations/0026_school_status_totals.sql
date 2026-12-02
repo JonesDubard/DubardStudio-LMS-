@@ -1,4 +1,4 @@
--- 0020X: totals of schools by subscription status (US-009.3)
+-- 0026: totals of schools by subscription status (US-009.3)
 --   school_status_totals()   one row: total, active, trial, suspended, cancelled
 --
 -- Counts every school, in one query, so the totals always match the tenants table and do not
