@@ -136,3 +136,70 @@ export async function getAttendanceForDate(
     return [{ studentId: row.student_id, status: row.status }];
   });
 }
+
+export type ChildTermAttendance = {
+  termName: string;
+  present: number;
+  absent: number;
+  late: number;
+  total: number;
+};
+
+/** Current-term attendance counts for a child (parent RLS). */
+export async function getChildTermAttendance(
+  supabase: SupabaseClient,
+  studentId: string,
+): Promise<ChildTermAttendance | null> {
+  const yearResult = await supabase
+    .from("academic_years")
+    .select("id, name, is_current")
+    .order("start_date", { ascending: false })
+    .returns<{ id: string; name: string; is_current: boolean }[]>();
+  const years = unwrap("academic_years", yearResult);
+  const currentYear = years.find((year) => year.is_current) ?? years[0] ?? null;
+  if (!currentYear) return null;
+
+  const termResult = await supabase
+    .from("terms")
+    .select("id, name, start_date, end_date, is_current")
+    .eq("academic_year_id", currentYear.id)
+    .order("start_date", { ascending: true })
+    .returns<
+      {
+        id: string;
+        name: string;
+        start_date: string;
+        end_date: string;
+        is_current: boolean;
+      }[]
+    >();
+  const terms = unwrap("terms", termResult);
+  const currentTerm = terms.find((term) => term.is_current) ?? terms[0] ?? null;
+  if (!currentTerm) return null;
+
+  const attendanceResult = await supabase
+    .from("attendance")
+    .select("status")
+    .eq("student_id", studentId)
+    .gte("date", currentTerm.start_date)
+    .lte("date", currentTerm.end_date)
+    .returns<{ status: string }[]>();
+  const rows = unwrap("attendance", attendanceResult);
+
+  let present = 0;
+  let absent = 0;
+  let late = 0;
+  for (const row of rows) {
+    if (row.status === "present") present += 1;
+    else if (row.status === "absent") absent += 1;
+    else if (row.status === "late") late += 1;
+  }
+
+  return {
+    termName: currentTerm.name,
+    present,
+    absent,
+    late,
+    total: present + absent + late,
+  };
+}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ReportCardsClient } from "@/components/admin/ReportCardsClient";
+import { readShellBrand } from "@/lib/branding/shell";
 import { getAcademicYears, getClasses, getTerms } from "@/lib/queries/academic";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,14 +10,18 @@ export const metadata: Metadata = {
 
 export default async function AdminReportsPage() {
   const supabase = await createClient();
-  const [classes, years] = await Promise.all([
+  const [classes, years, brand] = await Promise.all([
     getClasses(supabase),
     getAcademicYears(supabase),
+    readShellBrand(),
   ]);
   const currentYear = years.find((year) => year.is_current) ?? years[0] ?? null;
   const terms = currentYear ? await getTerms(supabase, currentYear.id) : [];
   const currentTerm =
     terms.find((term) => term.is_current) ?? terms[0] ?? null;
+
+  const schoolName = brand.schoolName?.trim() || "School";
+  const schoolLogoUrl = brand.schoolLogoUrl ?? brand.logoUrl;
 
   return (
     <main className="min-w-0 flex-1">
@@ -28,7 +33,7 @@ export default async function AdminReportsPage() {
           Report cards
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Review released grades and attendance by class and term, then print a
+          Review grades and attendance by class and term, then print a branded
           student report card.
         </p>
       </header>
@@ -48,6 +53,8 @@ export default async function AdminReportsPage() {
           terms={terms}
           initialClassId={classes[0]?.id ?? null}
           initialTermId={currentTerm?.id ?? null}
+          schoolName={schoolName}
+          schoolLogoUrl={schoolLogoUrl}
         />
       </div>
     </main>

@@ -2,15 +2,24 @@
  * Report card aggregates. RLS scopes all reads; do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AssessmentType } from "@/lib/types/assessments";
 
 type QueryError = { message: string };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const ASSESSMENT_TYPES: AssessmentType[] = [
+  "assignment",
+  "quiz",
+  "test",
+  "exam",
+];
+
 export type ReportGradeRow = {
   subjectName: string;
   assessmentTitle: string;
+  assessmentType: AssessmentType;
   score: number | null;
   maxScore: number | null;
   scoreLabel: string;
@@ -22,6 +31,9 @@ export type StudentReportData = {
   className: string;
   termName: string;
   grades: ReportGradeRow[];
+  totalScore: number;
+  totalMaxScore: number;
+  aggregatePercentage: number | null;
   attendancePercentage: number;
   attendancePresent: number;
   attendanceLate: number;
@@ -56,6 +68,42 @@ function formatScore(score: number | null, max: number | null): string {
   if (score === null) return "—";
   const shown = Number.isInteger(score) ? String(score) : String(score);
   return max === null ? shown : `${shown} / ${max}`;
+}
+
+function asAssessmentType(value: string): AssessmentType {
+  if (ASSESSMENT_TYPES.includes(value as AssessmentType)) {
+    return value as AssessmentType;
+  }
+  return "assignment";
+}
+
+/** Sum scores / max scores; null percentage when there is nothing countable. */
+export function computeAggregateAverage(grades: ReportGradeRow[]): {
+  totalScore: number;
+  totalMaxScore: number;
+  aggregatePercentage: number | null;
+} {
+  let totalScore = 0;
+  let totalMaxScore = 0;
+  for (const grade of grades) {
+    if (
+      grade.score === null ||
+      grade.maxScore === null ||
+      !(grade.maxScore > 0)
+    ) {
+      continue;
+    }
+    totalScore += grade.score;
+    totalMaxScore += grade.maxScore;
+  }
+  if (totalMaxScore <= 0) {
+    return { totalScore: 0, totalMaxScore: 0, aggregatePercentage: null };
+  }
+  return {
+    totalScore,
+    totalMaxScore,
+    aggregatePercentage: Math.round((totalScore / totalMaxScore) * 1000) / 10,
+  };
 }
 
 export async function listStudentsForClassTerm(
@@ -151,11 +199,12 @@ export async function getStudentReportData(
     className = classes[0]?.name ?? "Class";
   }
 
+  // Admin report cards: include scored rows of every assessment type (paper exams too).
   const gradeResult = await supabase
     .from("grades")
     .select("id, assessment_id, score")
     .eq("student_id", studentId)
-    .not("released_at", "is", null)
+    .not("score", "is", null)
     .returns<{ id: string; assessment_id: string; score: number | string | null }[]>();
   const grades = unwrap("grades", gradeResult);
 
@@ -163,7 +212,7 @@ export async function getStudentReportData(
   if (grades.length > 0) {
     const assessmentResult = await supabase
       .from("assessments")
-      .select("id, course_id, title, max_score")
+      .select("id, course_id, title, max_score, type")
       .in(
         "id",
         unique(grades.map((grade) => grade.assessment_id)),
@@ -174,6 +223,7 @@ export async function getStudentReportData(
           course_id: string;
           title: string;
           max_score: number | string | null;
+          type: string;
         }[]
       >();
     const assessments = unwrap("assessments", assessmentResult);
@@ -229,6 +279,7 @@ export async function getStudentReportData(
               ? (subjectNameById.get(subjectId) ?? "Subject")
               : "Subject",
             assessmentTitle: assessment.title,
+            assessmentType: asAssessmentType(assessment.type),
             score,
             maxScore,
             scoreLabel: formatScore(score, maxScore),
@@ -241,6 +292,8 @@ export async function getStudentReportData(
           a.assessmentTitle.localeCompare(b.assessmentTitle),
       );
   }
+
+  const aggregate = computeAggregateAverage(reportGrades);
 
   const attendanceResult = await supabase
     .from("attendance")
@@ -268,6 +321,9 @@ export async function getStudentReportData(
     className,
     termName: term.name,
     grades: reportGrades,
+    totalScore: aggregate.totalScore,
+    totalMaxScore: aggregate.totalMaxScore,
+    aggregatePercentage: aggregate.aggregatePercentage,
     attendancePercentage,
     attendancePresent: present,
     attendanceLate: late,

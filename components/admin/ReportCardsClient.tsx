@@ -7,6 +7,7 @@ import {
   fetchReportStudents,
   fetchStudentReport,
 } from "@/app/(admin)/admin/reports/actions";
+import { ReportCardPrintView } from "@/components/admin/ReportCardPrintView";
 import { DataTable } from "@/components/shared/DataTable";
 import type { StudentReportData } from "@/lib/queries/reports";
 import type { Class, Term } from "@/lib/types/academic";
@@ -23,6 +24,8 @@ type ReportCardsClientProps = {
   terms: Term[];
   initialClassId: string | null;
   initialTermId: string | null;
+  schoolName: string;
+  schoolLogoUrl: string | null;
 };
 
 export function ReportCardsClient({
@@ -30,6 +33,8 @@ export function ReportCardsClient({
   terms,
   initialClassId,
   initialTermId,
+  schoolName,
+  schoolLogoUrl,
 }: ReportCardsClientProps) {
   const [classId, setClassId] = useState(initialClassId ?? "");
   const [termId, setTermId] = useState(initialTermId ?? "");
@@ -172,79 +177,19 @@ export function ReportCardsClient({
 
       {report ? (
         <Modal title="Student report card" onClose={() => setReport(null)}>
-          <div className="report-print-root space-y-5">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
-                {report.termName}
-              </p>
-              <h3 className="mt-1 text-xl font-bold tracking-tight text-product-navy">
-                {report.studentName}
-              </h3>
-              <p className="mt-1 text-sm text-ink-secondary">{report.className}</p>
-            </div>
-
-            <section className="space-y-2">
-              <h4 className="text-sm font-bold text-product-navy">Attendance</h4>
-              <p className="text-sm text-ink">
-                {report.attendancePercentage}% present/late
-                {report.attendanceTotal > 0
-                  ? ` (${report.attendancePresent} present, ${report.attendanceLate} late, ${report.attendanceAbsent} absent)`
-                  : " — no attendance recorded for this term"}
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h4 className="text-sm font-bold text-product-navy">Grades</h4>
-              {report.grades.length === 0 ? (
-                <p className="text-sm text-ink-secondary">
-                  No released grades for this term.
-                </p>
-              ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full border-collapse text-sm">
-                    <thead className="bg-slate-50 text-left">
-                      <tr>
-                        <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          Subject
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          Assessment
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          Score
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {report.grades.map((grade, index) => (
-                        <tr
-                          key={`${grade.subjectName}-${grade.assessmentTitle}-${index}`}
-                          className="border-t border-slate-200"
-                        >
-                          <td className="px-3 py-2 text-ink">{grade.subjectName}</td>
-                          <td className="px-3 py-2 text-ink">
-                            {grade.assessmentTitle}
-                          </td>
-                          <td className="px-3 py-2 font-semibold text-product-navy">
-                            {grade.scoreLabel}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            <button
-              type="button"
-              className={`${buttonAccent} print:hidden`}
-              onClick={() => window.print()}
-            >
-              <Printer size={16} aria-hidden />
-              Print / Save as PDF
-            </button>
-          </div>
+          <ReportCardPrintView
+            report={report}
+            schoolName={schoolName}
+            schoolLogoUrl={schoolLogoUrl}
+          />
+          <button
+            type="button"
+            className={`${buttonAccent} mt-5 print:hidden`}
+            onClick={() => window.print()}
+          >
+            <Printer size={16} aria-hidden />
+            Print / Save as PDF
+          </button>
         </Modal>
       ) : null}
 
@@ -264,6 +209,12 @@ export function ReportCardsClient({
             width: 100%;
             padding: 24px;
             background: white;
+          }
+          aside,
+          nav,
+          [aria-label="School Admin"],
+          .print\\:hidden {
+            display: none !important;
           }
         }
       `}</style>
