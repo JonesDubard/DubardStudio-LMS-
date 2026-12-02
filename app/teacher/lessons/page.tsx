@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { DeleteLessonButton } from "@/components/teacher/DeleteLessonButton";
 import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import {
   getSignedInTeacherId,
@@ -232,6 +233,7 @@ export default async function TeacherLessonsPage({
                   { key: "course", header: "Course" },
                   { key: "updated", header: "Updated" },
                   { key: "status", header: "Status" },
+                  { key: "actions", header: "Actions" },
                 ]}
                 rows={lessons.map((lesson) => ({
                   id: lesson.id,
@@ -248,6 +250,11 @@ export default async function TeacherLessonsPage({
                     courseName(lesson.course_name),
                     formatUpdated(lesson.updated_at),
                     <TeacherStatusBadge key="status" status={lesson.status} />,
+                    <DeleteLessonButton
+                      key="actions"
+                      lessonId={lesson.id}
+                      lessonTitle={lesson.title}
+                    />,
                   ],
                 }))}
                 rowClassName="border-b border-line-subtle hover:bg-slate-50"

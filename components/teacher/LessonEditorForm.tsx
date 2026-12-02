@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,7 @@ import {
   addLessonFile,
   addLessonLink,
   createLesson,
+  deleteLessonMaterial,
   updateLesson,
 } from "@/app/teacher/lessons/actions";
 import type { LessonMaterialItem } from "@/lib/queries/lessons";
@@ -91,6 +93,7 @@ function LessonMaterials({
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [linkPending, setLinkPending] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!file && fileInputRef.current) fileInputRef.current.value = "";
@@ -123,6 +126,23 @@ function LessonMaterials({
     router.refresh();
   }
 
+  async function onRemoveMaterial(materialId: string, materialName: string) {
+    const confirmed = window.confirm(
+      `Remove “${materialName}” from this lesson? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setRemovingId(materialId);
+    const result = await deleteLessonMaterial(materialId);
+    setRemovingId(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
   return (
     <div className="mt-4 space-y-4">
       {materials.length === 0 ? (
@@ -130,8 +150,21 @@ function LessonMaterials({
       ) : (
         <ul className="divide-y divide-line border border-line">
           {materials.map((material) => (
-            <li key={material.id} className="px-4 py-3 text-sm font-medium">
-              {material.name}
+            <li
+              key={material.id}
+              className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium"
+            >
+              <span className="min-w-0 break-words">{material.name}</span>
+              <button
+                type="button"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-border disabled:opacity-50"
+                onClick={() => void onRemoveMaterial(material.id, material.name)}
+                disabled={removingId === material.id}
+                aria-label={`Remove ${material.name}`}
+                title="Remove"
+              >
+                <Trash2 size={16} aria-hidden />
+              </button>
             </li>
           ))}
         </ul>

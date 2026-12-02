@@ -30,6 +30,34 @@ function dbMessage(error: DbError): string {
   return error.message;
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function removeStoredFiles(
+  supabase: SupabaseClient,
+  fileIds: string[],
+): Promise<{ ok: false; error: string } | null> {
+  const uniqueIds = [...new Set(fileIds.filter(Boolean))];
+  if (uniqueIds.length === 0) return null;
+
+  const files = await supabase
+    .from("files")
+    .select("id, storage_path")
+    .in("id", uniqueIds)
+    .returns<{ id: string; storage_path: string }[]>();
+  if (files.error) return fail(dbMessage(files.error));
+
+  const paths = (files.data ?? []).map((row) => row.storage_path);
+  const deleted = await supabase.from("files").delete().in("id", uniqueIds);
+  if (deleted.error) return fail(dbMessage(deleted.error));
+
+  if (paths.length > 0) {
+    const removed = await supabase.storage.from("tenant-files").remove(paths);
+    if (removed.error) return fail(`Storage Error: ${removed.error.message}`);
+  }
+  return null;
+}
+
 function wroteRows(
   data: { id: string }[] | null,
   error: DbError | null,
@@ -439,6 +467,94 @@ export async function addLessonLink(
   if (rejected) return rejected;
 
   revalidateLessons(lesson.id);
+  revalidatePath(`/lessons/${lesson.id}`);
+  return { ok: true };
+}
+
+export async function deleteLessonMaterial(
+  materialId: string,
+): Promise<ActionResult> {
+  if (!UUID_PATTERN.test(materialId)) return fail("The material was not found.");
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if (isSessionFailure(session)) return session;
+
+  const material = await supabase
+    .from("lesson_materials")
+    .select("id, lesson_id, file_id")
+    .eq("id", materialId)
+    .maybeSingle()
+    .returns<{ id: string; lesson_id: string; file_id: string | null }>();
+  if (material.error) return fail(dbMessage(material.error));
+  if (!material.data) return fail("The material was not found.");
+
+  const lesson = await assignedLesson(supabase, session, material.data.lesson_id);
+  if ("ok" in lesson) return lesson;
+
+  const removed = await supabase
+    .from("lesson_materials")
+    .delete()
+    .eq("id", material.data.id);
+  if (removed.error) return fail(dbMessage(removed.error));
+
+  if (material.data.file_id) {
+    const fileError = await removeStoredFiles(supabase, [material.data.file_id]);
+    if (fileError) return fileError;
+  }
+
+  revalidateLessons(lesson.id);
+  revalidatePath(`/lessons/${lesson.id}`);
+  return { ok: true };
+}
+
+export async function deleteLesson(lessonId: string): Promise<ActionResult> {
+  if (!UUID_PATTERN.test(lessonId)) return fail("The lesson was not found.");
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if (isSessionFailure(session)) return session;
+
+  const lesson = await assignedLesson(supabase, session, lessonId);
+  if ("ok" in lesson) return lesson;
+  if (lesson.created_by !== session.userId) {
+    return fail("You can only delete lessons you created.");
+  }
+
+  const materials = await supabase
+    .from("lesson_materials")
+    .select("id, file_id")
+    .eq("lesson_id", lesson.id)
+    .returns<{ id: string; file_id: string | null }[]>();
+  if (materials.error) return fail(dbMessage(materials.error));
+
+  const materialIds = (materials.data ?? []).map((row) => row.id);
+  const fileIds = (materials.data ?? [])
+    .map((row) => row.file_id)
+    .filter((id): id is string => Boolean(id));
+
+  if (materialIds.length > 0) {
+    const removedMaterials = await supabase
+      .from("lesson_materials")
+      .delete()
+      .in("id", materialIds);
+    if (removedMaterials.error) return fail(dbMessage(removedMaterials.error));
+  }
+
+  const fileError = await removeStoredFiles(supabase, fileIds);
+  if (fileError) return fileError;
+
+  const removedLesson = await supabase.from("lessons").delete().eq("id", lesson.id);
+  if (removedLesson.error) {
+    if (removedLesson.error.code === "23503") {
+      return fail(
+        "This lesson still has linked assignments or other records. Remove those first.",
+      );
+    }
+    return fail(dbMessage(removedLesson.error));
+  }
+
+  revalidateLessons();
   revalidatePath(`/lessons/${lesson.id}`);
   return { ok: true };
 }
