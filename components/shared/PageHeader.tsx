@@ -1,10 +1,12 @@
-import { UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { BackLink } from "@/components/shared/BackLink";
+import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
 
 type GreetingHeader = {
   variant: "greeting";
   eyebrow: string;
   title: string;
+  subtitle?: string;
 };
 
 type SectionHeader = {
@@ -13,6 +15,7 @@ type SectionHeader = {
   title: string;
   backHref?: string;
   backLabel?: string;
+  action?: ReactNode;
 };
 
 type PageHeaderProps = GreetingHeader | SectionHeader;
@@ -30,10 +33,11 @@ export function PageHeader(props: PageHeaderProps) {
             <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-ink md:text-2xl">
               {props.title}
             </h1>
+            {props.subtitle ? (
+              <p className="mt-1 text-sm text-ink-secondary">{props.subtitle}</p>
+            ) : null}
           </div>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-brand-primary">
-            <UserRound size={18} strokeWidth={1.75} aria-hidden />
-          </div>
+          <ProfileSettingsLink />
         </div>
       </header>
     );
@@ -44,10 +48,15 @@ export function PageHeader(props: PageHeaderProps) {
       {props.backHref && props.backLabel ? (
         <BackLink href={props.backHref}>{props.backLabel}</BackLink>
       ) : null}
-      <p className="text-xs font-medium text-ink-muted">{props.eyebrow}</p>
-      <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-ink md:text-2xl">
-        {props.title}
-      </h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-ink-muted">{props.eyebrow}</p>
+          <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-ink md:text-2xl">
+            {props.title}
+          </h1>
+        </div>
+        {props.action ? <div className="shrink-0">{props.action}</div> : null}
+      </div>
     </header>
   );
 }

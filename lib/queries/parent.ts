@@ -18,6 +18,7 @@ export type ParentAssignment = {
   id: string;
   title: string;
   subjectName: string;
+  dueDate: string | null;
   dueLabel: string;
   status: "upcoming" | "overdue";
 };
@@ -27,6 +28,8 @@ export type ParentGrade = {
   title: string;
   subjectName: string;
   scoreLabel: string;
+  score: number | null;
+  maxScore: number | null;
   feedback: string | null;
 };
 
@@ -266,6 +269,7 @@ async function assignmentsFor(
       id: row.id,
       title: row.title,
       subjectName: subjects.get(row.course_id) ?? "Subject",
+      dueDate: row.due_date,
       dueLabel: row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date",
       status: overdueWork ? "overdue" : "upcoming",
     };
@@ -302,13 +306,17 @@ async function gradesFor(supabase: SupabaseClient, studentId: string): Promise<P
   return grades.map((grade) => {
     const assessment = assessmentById.get(grade.assessment_id);
     const feedback = grade.feedback?.trim() ?? "";
+    const score = asNumber(grade.score);
+    const maxScore = asNumber(assessment?.max_score ?? null);
     return {
       id: grade.id,
       title: assessment?.title ?? "Assessment",
       subjectName: assessment
         ? (subjects.get(assessment.course_id) ?? "Subject")
         : "Subject",
-      scoreLabel: formatScore(asNumber(grade.score), asNumber(assessment?.max_score ?? null)),
+      scoreLabel: formatScore(score, maxScore),
+      score,
+      maxScore,
       feedback: feedback.length > 0 ? feedback : null,
     };
   });

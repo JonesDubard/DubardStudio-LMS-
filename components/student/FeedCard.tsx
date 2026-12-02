@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
 import { BookOpen } from "lucide-react";
-import { StatusBadge } from "@/components/shared/StatusBadge";
-import { surfaceCard } from "@/lib/ui/styles";
 
 type FeedCardProps = {
   eyebrow: string;
   title: string;
   meta: string;
   description?: string;
-  badge?: string;
+  badge?: ReactNode;
   showMark?: boolean;
   className?: string;
   children: ReactNode;
@@ -26,7 +24,7 @@ export function FeedCard({
 }: FeedCardProps) {
   return (
     <article
-      className={`${surfaceCard} flex h-full flex-col p-4 hover:border-line-strong hover:shadow-lift ${className}`.trim()}
+      className={`flex h-full flex-col rounded-xl border border-line bg-surface p-4 text-ink shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-md ${className}`.trim()}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -45,7 +43,7 @@ export function FeedCard({
           </div>
         ) : null}
 
-        {badge ? <StatusBadge label={badge} tone="due" /> : null}
+        {badge}
       </div>
 
       {description ? (

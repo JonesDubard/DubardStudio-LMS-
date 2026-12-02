@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileNavBar } from "@/components/shared/MobileNavDrawer";
+import { NavIconBadge } from "@/components/shared/NavIconBadge";
 import { PersonaShell } from "@/components/shared/PersonaShell";
 import { SchoolMark } from "@/components/shared/SchoolMark";
 import { SignOutButton } from "@/components/shared/SignOutButton";
@@ -43,6 +44,12 @@ const navItems: {
     match: (path: string) => path.startsWith("/teacher/lessons"),
   },
   {
+    label: "My Library",
+    href: "/teacher/library",
+    icon: BookOpen,
+    match: (path: string) => path.startsWith("/teacher/library"),
+  },
+  {
     label: "Assignments",
     href: "/teacher/assignments",
     icon: ClipboardList,
@@ -68,6 +75,7 @@ const navItems: {
 
 type TeacherSideNavProps = {
   teacherName?: string;
+  schoolName?: string;
   portalLabel?: string;
   logoUrl?: string | null;
   children: ReactNode;
@@ -75,6 +83,7 @@ type TeacherSideNavProps = {
 
 export function TeacherSideNav({
   teacherName = "",
+  schoolName = "School",
   portalLabel = "Teacher Portal",
   logoUrl = null,
   children,
@@ -86,13 +95,18 @@ export function TeacherSideNav({
     icon: item.icon,
     active: item.match(pathname),
   }));
+  const dockItems = items.filter((item) =>
+    ["/teacher/home", "/teacher/lessons", "/teacher/assignments", "/teacher/grading"].includes(
+      item.href,
+    ),
+  );
 
   return (
     <PersonaShell
       sidebar={
         <aside className={desktopSideNav} aria-label="Teacher">
           <div className="mb-6 flex flex-col items-center lg:mb-8 lg:items-start lg:px-2">
-            <SchoolMark src={logoUrl} />
+            <SchoolMark src={logoUrl} schoolName={schoolName} />
             <p className={`mt-3 text-xs font-medium text-ink-muted ${navLabel}`}>{portalLabel}</p>
             {teacherName ? (
               <p className={`font-semibold tracking-tight text-ink ${navLabel}`}>{teacherName}</p>
@@ -100,7 +114,6 @@ export function TeacherSideNav({
           </div>
           <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {items.map((item) => {
-              const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
@@ -109,7 +122,7 @@ export function TeacherSideNav({
                   title={item.label}
                   aria-current={item.active ? "page" : undefined}
                 >
-                  <Icon size={18} strokeWidth={1.75} aria-hidden />
+                  <NavIconBadge icon={item.icon} active={item.active} />
                   <span className={navLabel}>{item.label}</span>
                 </Link>
               );
@@ -124,12 +137,13 @@ export function TeacherSideNav({
         <MobileNavBar
           title={teacherName || portalLabel}
           subtitle={teacherName ? portalLabel : undefined}
-          renderLogo={() => <SchoolMark src={logoUrl} />}
+          renderLogo={() => <SchoolMark src={logoUrl} schoolName={schoolName} />}
           items={items}
+          dockItems={dockItems}
         />
       }
     >
-      {children}
+      <div className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
     </PersonaShell>
   );
 }

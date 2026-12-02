@@ -48,7 +48,7 @@ function wroteRows(
 async function requireSession(
   supabase: SupabaseClient,
 ): Promise<
-  { userId: string; tenantId: string } | { ok: false; error: string }
+  { userId: string; tenantId: string; appRoles: string[] } | { ok: false; error: string }
 > {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
@@ -62,13 +62,15 @@ async function requireSession(
     return fail("You need to sign in again.");
   }
 
-  const { tenantId } = readAccessTokenClaims(accessToken);
+  const { tenantId, app_roles: appRoles } = readAccessTokenClaims(accessToken);
   if (!tenantId) return fail("This session has no school.");
-  return { userId: userData.user.id, tenantId };
+  return { userId: userData.user.id, tenantId, appRoles };
 }
 
 function isSessionFailure(
-  value: { userId: string; tenantId: string } | { ok: false; error: string },
+  value:
+    | { userId: string; tenantId: string; appRoles: string[] }
+    | { ok: false; error: string },
 ): value is { ok: false; error: string } {
   return "ok" in value;
 }
@@ -76,6 +78,7 @@ function isSessionFailure(
 function revalidateLessons(lessonId?: string) {
   revalidatePath("/teacher/home");
   revalidatePath("/teacher/lessons");
+  revalidatePath("/teacher/library");
   revalidatePath("/teacher/lessons/new");
   if (lessonId) revalidatePath(`/teacher/lessons/${lessonId}`);
 }
@@ -99,7 +102,6 @@ export async function createLesson(
   const course = courses.find((row) => row.id === parsed.data.course_id);
   if (!course) return fail("Choose a course you are assigned to.");
 
-  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("lessons")
     .insert({
@@ -107,8 +109,8 @@ export async function createLesson(
       course_id: parsed.data.course_id,
       title: parsed.data.title,
       description: blankToNull(parsed.data.description),
+      is_reusable: parsed.data.is_reusable,
       status: publish ? "published" : "draft",
-      published_at: publish ? now : null,
       created_by: session.userId,
     })
     .select("id")
@@ -144,17 +146,17 @@ export async function updateLesson(
   const changes: {
     title: string;
     description: string | null;
+    is_reusable: boolean;
     updated_at: string;
     status?: "published";
-    published_at?: string;
   } = {
     title: parsed.data.title,
     description: blankToNull(parsed.data.description),
+    is_reusable: parsed.data.is_reusable,
     updated_at: now,
   };
   if (publish) {
     changes.status = "published";
-    changes.published_at = now;
   }
 
   const { data, error } = await supabase
@@ -210,7 +212,6 @@ export async function duplicateLesson(
       title: lesson.title,
       description: lesson.description,
       status: "draft",
-      published_at: null,
       created_by: session.userId,
     })
     .select("id")
@@ -271,6 +272,7 @@ const MATERIAL_FILE_TYPES = new Set([
   "image/webp",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 const MATERIAL_FILE_LIMIT = 10 * 1024 * 1024;
 const materialUrlSchema = z.string().trim().url("Enter a valid link.").max(2000);
@@ -294,7 +296,10 @@ async function assignedLesson(
   const lesson = await getLessonById(supabase, lessonId);
   if (!lesson) return fail("The lesson was not found.");
   const courses = await getTeacherCourses(supabase);
-  if (!courses.some((course) => course.id === lesson.course_id)) {
+  if (
+    lesson.created_by !== session.userId &&
+    !courses.some((course) => course.id === lesson.course_id)
+  ) {
     return fail("The lesson was not found.");
   }
   return lesson;
@@ -322,43 +327,63 @@ export async function addLessonFile(
   if (!(file instanceof File) || file.size <= 0) return fail("Choose a file to attach.");
   if (file.size > MATERIAL_FILE_LIMIT) return fail("That file is larger than 10 MB.");
   if (!MATERIAL_FILE_TYPES.has(file.type)) {
-    return fail("Use a PDF, Word document, or JPEG, PNG, or WebP image.");
+    return fail("Use a PDF, Word or PowerPoint document, or JPEG, PNG, or WebP image.");
   }
 
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if (isSessionFailure(session)) return session;
+  if (!session.appRoles.includes("teacher")) {
+    return fail("Your signed-in session is missing the teacher role. Sign out and sign in again.");
+  }
   const lesson = await assignedLesson(supabase, session, lessonId);
   if ("ok" in lesson) return lesson;
 
   const fileId = crypto.randomUUID();
-  const storagePath = `${session.tenantId}/lessons/${lesson.id}/${fileId}/${safeFileName(file.name)}`;
+  const tenantId = session.tenantId;
+  const targetLessonId = lesson.id;
+  const filename = `${fileId}-${safeFileName(file.name)}`;
+  const storagePath = `${tenantId}/${targetLessonId}/${filename}`;
   const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
     contentType: file.type,
     upsert: false,
   });
   if (uploaded.error) return fail(`Storage Error: ${uploaded.error.message}`);
 
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) {
+    await supabase.storage.from("tenant-files").remove([storagePath]);
+    return fail("You need to sign in again.");
+  }
+
+  const filePayload = {
+    id: fileId,
+    tenant_id: tenantId,
+    storage_path: storagePath,
+    original_name: file.name.slice(0, 200),
+    mime_type: file.type,
+    size_bytes: file.size,
+    uploaded_by: user.id,
+  };
   const inserted = await supabase
     .from("files")
-    .insert({
-      id: fileId,
-      tenant_id: session.tenantId,
-      storage_path: storagePath,
-      original_name: file.name.slice(0, 200),
-      mime_type: file.type,
-      size_bytes: file.size,
-      uploaded_by: session.userId,
-    })
+    .insert(filePayload)
     .select("id")
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
+<<<<<<< HEAD
     return fail(
       inserted.error
         ? `Files Error: ${inserted.error.message}`
         : "The file was not saved.",
     );
+=======
+    return fail("Failed to upload file. Please try again.");
+>>>>>>> 12da255d153681a5b902495aee01972e3d343960
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
@@ -383,11 +408,15 @@ export async function addLessonFile(
   if (material.error || !material.data?.length) {
     await supabase.from("files").delete().eq("id", fileId);
     await supabase.storage.from("tenant-files").remove([storagePath]);
+<<<<<<< HEAD
     return fail(
       material.error
         ? `Materials Error: ${material.error.message}`
         : "The material was not added.",
     );
+=======
+    return fail(material.error?.message ?? "The material was not added.");
+>>>>>>> 12da255d153681a5b902495aee01972e3d343960
   }
 
   revalidateLessons(lesson.id);

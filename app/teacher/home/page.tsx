@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ClipboardList, Inbox } from "lucide-react";
+import { CheckCheck, ClipboardList, Inbox } from "lucide-react";
 import { ClassCard } from "@/components/teacher/ClassCard";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { getTeacherAssessments } from "@/lib/queries/assessments";
+import {
+  AssessmentDueDate,
+  AssessmentStatusBadge,
+  AssessmentTypeBadge,
+  AssessmentUrgencyBadge,
+  assessmentUrgencyCardClass,
+  getAssessmentUrgency,
+} from "@/components/teacher/AssessmentIndicators";
+import {
+  getRosterForGradeEntry,
+  getTeacherAssessments,
+  getTeacherPendingSubmissionCounts,
+} from "@/lib/queries/assessments";
 import {
   getSignedInTeacherId,
   getTeacherCourses,
@@ -14,7 +27,7 @@ import {
 } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
-import type { AssessmentStatus } from "@/lib/types/assessments";
+import type { AssessmentStatus, AssessmentType } from "@/lib/types/assessments";
 import type { LessonStatus, TeacherCourse } from "@/lib/types/lessons";
 import { buttonSecondary, surfaceCard } from "@/lib/ui/styles";
 
@@ -83,6 +96,7 @@ type HomeAssessment = {
   title: string;
   className: string;
   subjectName: string;
+  type: AssessmentType;
   status: AssessmentStatus;
   dueDate: string | null;
 };
@@ -99,6 +113,7 @@ async function recentAssessments(
         title: row.title,
         className: course.class_name,
         subjectName: course.subject_name,
+        type: row.type,
         status: row.status,
         dueDate: row.dueDate,
       }));
@@ -116,6 +131,55 @@ async function recentAssessments(
     }
   }
   return assessments;
+}
+
+function compareDueDate(left: HomeAssessment, right: HomeAssessment): number {
+  if (!left.dueDate) return right.dueDate ? 1 : 0;
+  if (!right.dueDate) return -1;
+  return new Date(left.dueDate).getTime() - new Date(right.dueDate).getTime();
+}
+
+function DashboardAssessmentCard({
+  assessment,
+  queueCount,
+  now,
+}: {
+  assessment: HomeAssessment;
+  queueCount?: number;
+  now: Date;
+}) {
+  const urgency = getAssessmentUrgency(assessment.dueDate, now);
+
+  return (
+    <li
+      className={`rounded-xl border border-line bg-surface p-4 text-ink shadow-sm transition-shadow duration-200 hover:shadow-md ${assessmentUrgencyCardClass(urgency)}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AssessmentTypeBadge type={assessment.type} />
+          <AssessmentStatusBadge status={assessment.status} />
+        </div>
+        {queueCount !== undefined ? (
+          <StatusBadge label={`${queueCount} TO GRADE`} tone="ready" />
+        ) : null}
+      </div>
+      <Link
+        href={`/teacher/assessments/${assessment.id}/submissions`}
+        className="mt-3 block break-words font-semibold tracking-tight text-ink underline-offset-2 hover:underline"
+      >
+        {assessment.title}
+      </Link>
+      <p className="mt-1 text-sm text-ink-secondary">
+        {assessment.className} · {assessment.subjectName}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-ink-muted">
+          <AssessmentDueDate dueDate={assessment.dueDate} />
+        </span>
+        <AssessmentUrgencyBadge urgency={urgency} />
+      </div>
+    </li>
+  );
 }
 
 function SectionHeading({
@@ -146,23 +210,66 @@ export default async function TeacherHomePage() {
     teacherFullName(supabase),
     getTeacherCourses(supabase),
   ]);
+  const assignedClassNames = [
+    ...new Set(courses.map((course) => course.class_name)),
+  ];
   const [recentLessons, assessments] = await Promise.all([
     getTeacherLessons(supabase, { teacherId, limit: 5 }),
     recentAssessments(supabase, courses),
   ]);
+  const publishedAssessments = assessments.filter(
+    (assessment) => assessment.status === "published",
+  );
+  const assignmentAssessments = publishedAssessments.filter(
+    (assessment) => assessment.type === "assignment",
+  );
+  const pendingSubmissionCounts = await getTeacherPendingSubmissionCounts(
+    supabase,
+    assignmentAssessments.map((assessment) => assessment.id),
+  );
+  const gradingQueue = (
+    await Promise.all(
+      publishedAssessments.map(async (assessment) => {
+        const queueCount =
+          assessment.type === "assignment"
+            ? (pendingSubmissionCounts[assessment.id] ?? 0)
+            : (await getRosterForGradeEntry(supabase, assessment.id)).filter(
+                (student) => !student.releasedAt,
+              ).length;
+        return { assessment, queueCount };
+      }),
+    )
+  )
+    .filter(({ queueCount }) => queueCount > 0)
+    .sort((left, right) => compareDueDate(left.assessment, right.assessment));
+  const urgencyOrder = { overdue: 0, "due-soon": 1, upcoming: 2 } as const;
+  const upcomingAssignments = [...assignmentAssessments].sort((left, right) => {
+    const urgencyDifference =
+      urgencyOrder[getAssessmentUrgency(left.dueDate, now)] -
+      urgencyOrder[getAssessmentUrgency(right.dueDate, now)];
+    return urgencyDifference || compareDueDate(left, right);
+  });
 
   return (
     <main className="min-w-0 flex-1">
       <header className="border-b border-line bg-surface px-4 py-4 lg:px-8">
-        <div className="flex items-center gap-3">
-          <span className="h-8 w-1 shrink-0 rounded-full bg-brand-primary" aria-hidden />
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Teacher Home</p>
-            <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-ink md:text-2xl">
-              {greetingFor(teacherName, now)}
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">{formatToday(now)}</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="h-8 w-1 shrink-0 rounded-full bg-brand-primary" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Teacher Home</p>
+              <h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-ink md:text-2xl">
+                {greetingFor(teacherName, now)}
+              </h1>
+              {assignedClassNames.length > 0 ? (
+                <p className="mt-1 text-sm font-medium text-ink-secondary">
+                  {assignedClassNames.join(", ")}
+                </p>
+              ) : null}
+              <p className="mt-1 text-sm text-ink-secondary">{formatToday(now)}</p>
+            </div>
           </div>
+          <ProfileSettingsLink />
         </div>
       </header>
 
@@ -192,6 +299,51 @@ export default async function TeacherHomePage() {
                 />
               ))}
             </div>
+          )}
+        </section>
+
+        <section>
+          <SectionHeading
+            title="Grading Queue"
+            description="Published assessments with work still waiting for a grade."
+          />
+          {courses.length === 0 ? (
+            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+          ) : gradingQueue.length === 0 ? (
+            <EmptyState icon={CheckCheck} title="No work is waiting to be graded." />
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {gradingQueue.map(({ assessment, queueCount }) => (
+                <DashboardAssessmentCard
+                  key={assessment.id}
+                  assessment={assessment}
+                  queueCount={queueCount}
+                  now={now}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <SectionHeading
+            title="Upcoming Assignments"
+            description="Published assignments, with overdue and approaching due dates highlighted."
+          />
+          {courses.length === 0 ? (
+            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+          ) : upcomingAssignments.length === 0 ? (
+            <EmptyState icon={ClipboardList} title="No upcoming assignments." />
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {upcomingAssignments.map((assessment) => (
+                <DashboardAssessmentCard
+                  key={assessment.id}
+                  assessment={assessment}
+                  now={now}
+                />
+              ))}
+            </ul>
           )}
         </section>
 
