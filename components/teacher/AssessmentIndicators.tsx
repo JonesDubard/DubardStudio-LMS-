@@ -1,5 +1,5 @@
 import { AlertCircle, Calendar, Clock } from "lucide-react";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import type {
   AssessmentStatus,
   AssessmentType,
@@ -83,12 +83,7 @@ export function AssessmentTypeBadge({ type }: { type: AssessmentType }) {
 }
 
 export function AssessmentStatusBadge({ status }: { status: AssessmentStatus }) {
-  return (
-    <StatusBadge
-      label={status.toUpperCase()}
-      tone={status === "published" ? "submitted" : undefined}
-    />
-  );
+  return <TeacherStatusBadge status={status} />;
 }
 
 export function AssessmentDueDate({ dueDate }: { dueDate: string | null }) {

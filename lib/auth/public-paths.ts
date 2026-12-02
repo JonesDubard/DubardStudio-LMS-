@@ -26,6 +26,8 @@ function isPublicAsset(path: string): boolean {
   if (path === "/manifest.webmanifest" || path === "/manifest.json") return true;
   if (path === "/offline.html") return true;
   if (path === "/favicon.ico" || path === "/logo.svg") return true;
+  if (path === "/icon" || path.startsWith("/icon/")) return true;
+  if (path === "/apple-icon" || path.startsWith("/apple-icon/")) return true;
   if (path === "/icon.png" || path === "/apple-icon.png") return true;
   if (path === "/sw.js" || path === "/sw.js.map") return true;
   if (path.startsWith("/workbox-") || path.startsWith("/swe-worker-")) return true;

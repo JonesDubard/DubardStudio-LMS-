@@ -1,7 +1,15 @@
 import { Archive, CheckCircle, Pencil } from "lucide-react";
-import type { LessonStatus } from "@/lib/types/lessons";
 
-export function TeacherStatusBadge({ status }: { status: LessonStatus }) {
+export type PublishStatus = "draft" | "published" | "archived";
+
+export function asPublishStatus(value: string): PublishStatus {
+  if (value === "published" || value === "draft" || value === "archived") {
+    return value;
+  }
+  return "draft";
+}
+
+export function TeacherStatusBadge({ status }: { status: PublishStatus }) {
   if (status === "published") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-subtle px-2.5 py-0.5 text-xs font-semibold tracking-wide text-product-navy">

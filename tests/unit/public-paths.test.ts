@@ -17,6 +17,10 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/offline.html")).toBe(true);
     expect(isPublicPath("/icon.png")).toBe(true);
     expect(isPublicPath("/apple-icon.png")).toBe(true);
+    expect(isPublicPath("/icon")).toBe(true);
+    expect(isPublicPath("/icon/32")).toBe(true);
+    expect(isPublicPath("/icon/192")).toBe(true);
+    expect(isPublicPath("/apple-icon")).toBe(true);
     expect(isPublicPath("/logo.svg")).toBe(true);
     expect(isPublicPath("/favicon.ico")).toBe(true);
     expect(isPublicPath("/_next/static/chunk.js")).toBe(true);
