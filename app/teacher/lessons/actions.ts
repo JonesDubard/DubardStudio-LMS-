@@ -337,7 +337,7 @@ export async function addLessonFile(
     contentType: file.type,
     upsert: false,
   });
-  if (uploaded.error) return fail(uploaded.error.message);
+  if (uploaded.error) return fail(`Storage Error: ${uploaded.error.message}`);
 
   const inserted = await supabase
     .from("files")
@@ -354,7 +354,11 @@ export async function addLessonFile(
     .returns<{ id: string }[]>();
   if (inserted.error || !inserted.data?.length) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(inserted.error ? dbMessage(inserted.error) : "The file was not saved.");
+    return fail(
+      inserted.error
+        ? `Files Error: ${inserted.error.message}`
+        : "The file was not saved.",
+    );
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
@@ -379,7 +383,11 @@ export async function addLessonFile(
   if (material.error || !material.data?.length) {
     await supabase.from("files").delete().eq("id", fileId);
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(material.error ? dbMessage(material.error) : "The material was not added.");
+    return fail(
+      material.error
+        ? `Materials Error: ${material.error.message}`
+        : "The material was not added.",
+    );
   }
 
   revalidateLessons(lesson.id);
