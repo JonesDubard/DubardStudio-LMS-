@@ -368,18 +368,10 @@ export async function addLessonFile(
     size_bytes: file.size,
     uploaded_by: user.id,
   };
-  const inserted = await supabase
-    .from("files")
-    .insert(filePayload)
-    .select("id")
-    .returns<{ id: string }[]>();
-  if (inserted.error || !inserted.data?.length) {
+  const inserted = await supabase.from("files").insert(filePayload);
+  if (inserted.error) {
     await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(
-      inserted.error
-        ? `Files Error: ${inserted.error.message}`
-        : "The file was not saved.",
-    );
+    return fail(`Files Error: ${inserted.error.message}`);
   }
 
   const sortOrder = await nextSortOrder(supabase, lesson.id);
