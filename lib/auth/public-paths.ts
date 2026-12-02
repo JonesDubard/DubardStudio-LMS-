@@ -13,6 +13,8 @@ export function isPublicPath(pathname: string): boolean {
   if (path === "/reset" || path.startsWith("/reset/")) return true;
   if (pathname.startsWith("/_next/")) return true;
   if (path === "/api/health") return true;
+  // Offline shells render from Dexie / precache; session refresh may fail offline.
+  if (path === "/offline" || path === "/parent/offline") return true;
   if (isPublicAsset(path)) return true;
 
   return false;

@@ -15,6 +15,10 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/sw.js.map")).toBe(true);
     expect(isPublicPath("/swe-worker-development.js")).toBe(true);
     expect(isPublicPath("/offline.html")).toBe(true);
+    expect(isPublicPath("/offline")).toBe(true);
+    expect(isPublicPath("/offline/")).toBe(true);
+    expect(isPublicPath("/parent/offline")).toBe(true);
+    expect(isPublicPath("/parent/offline/")).toBe(true);
     expect(isPublicPath("/icon.png")).toBe(true);
     expect(isPublicPath("/apple-icon.png")).toBe(true);
     expect(isPublicPath("/icon")).toBe(true);

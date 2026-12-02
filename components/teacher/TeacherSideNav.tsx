@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BarChart3,
   BookOpen,
+  CalendarCheck,
   CheckCheck,
   ClipboardList,
   Home,
@@ -64,6 +66,18 @@ const navItems: {
       path.startsWith("/teacher/grading") ||
       path.includes("/submissions") ||
       path.includes("/grade-entry"),
+  },
+  {
+    label: "Attendance",
+    href: "/teacher/attendance",
+    icon: CalendarCheck,
+    match: (path: string) => path.startsWith("/teacher/attendance"),
+  },
+  {
+    label: "Reports",
+    href: "/teacher/reports",
+    icon: BarChart3,
+    match: (path: string) => path.startsWith("/teacher/reports"),
   },
   {
     label: "Settings",

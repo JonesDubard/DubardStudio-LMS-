@@ -322,6 +322,139 @@ async function gradesFor(supabase: SupabaseClient, studentId: string): Promise<P
   });
 }
 
+export type ParentLessonSummary = {
+  id: string;
+  title: string;
+  subjectName: string;
+  className: string;
+  publishedAt: string | null;
+};
+
+export async function listParentPublishedLessons(
+  supabase: SupabaseClient,
+  studentId: string,
+): Promise<ParentLessonSummary[]> {
+  const enrollmentResult = await supabase
+    .from("enrollments")
+    .select("class_id, academic_year_id")
+    .eq("student_id", studentId)
+    .eq("status", "active")
+    .returns<EnrollmentRow[]>();
+  const enrollments = unwrap("enrollments", enrollmentResult);
+  if (enrollments.length === 0) return [];
+
+  const classIds = unique(enrollments.map((row) => row.class_id));
+  const [classSubjectResult, classResult] = await Promise.all([
+    supabase
+      .from("class_subjects")
+      .select("id, class_id, subject_id")
+      .in("class_id", classIds)
+      .returns<ClassSubjectRow[]>(),
+    supabase
+      .from("classes")
+      .select("id, name")
+      .in("id", classIds)
+      .returns<NamedRow[]>(),
+  ]);
+  const classSubjects = unwrap("class_subjects", classSubjectResult);
+  const classNameById = new Map(
+    unwrap("classes", classResult).map((row) => [row.id, row.name]),
+  );
+  if (classSubjects.length === 0) return [];
+
+  const courseResult = await supabase
+    .from("courses")
+    .select("id, class_subject_id, term_id")
+    .in(
+      "class_subject_id",
+      classSubjects.map((row) => row.id),
+    )
+    .returns<CourseRow[]>();
+  const courses = unwrap("courses", courseResult);
+  if (courses.length === 0) return [];
+
+  const [termResult, subjectResult] = await Promise.all([
+    supabase
+      .from("terms")
+      .select("id, academic_year_id")
+      .in(
+        "id",
+        unique(courses.map((row) => row.term_id)),
+      )
+      .returns<TermRow[]>(),
+    supabase
+      .from("subjects")
+      .select("id, name")
+      .in(
+        "id",
+        unique(classSubjects.map((row) => row.subject_id)),
+      )
+      .returns<NamedRow[]>(),
+  ]);
+  const terms = unwrap("terms", termResult);
+  const subjectNameById = new Map(
+    unwrap("subjects", subjectResult).map((row) => [row.id, row.name]),
+  );
+
+  const yearsByClass = new Map<string, Set<string>>();
+  for (const enrollment of enrollments) {
+    const years = yearsByClass.get(enrollment.class_id) ?? new Set<string>();
+    years.add(enrollment.academic_year_id);
+    yearsByClass.set(enrollment.class_id, years);
+  }
+
+  const classSubjectById = new Map(classSubjects.map((row) => [row.id, row]));
+  const termYearById = new Map(terms.map((row) => [row.id, row.academic_year_id]));
+  const courseMeta = new Map<
+    string,
+    { subjectName: string; className: string }
+  >();
+
+  for (const course of courses) {
+    const classSubject = classSubjectById.get(course.class_subject_id);
+    const yearId = termYearById.get(course.term_id);
+    if (!classSubject || !yearId) continue;
+    if (!yearsByClass.get(classSubject.class_id)?.has(yearId)) continue;
+    courseMeta.set(course.id, {
+      subjectName: subjectNameById.get(classSubject.subject_id) ?? "Subject",
+      className: classNameById.get(classSubject.class_id) ?? "Class",
+    });
+  }
+
+  const courseIds = [...courseMeta.keys()];
+  if (courseIds.length === 0) return [];
+
+  const lessonResult = await supabase
+    .from("lessons")
+    .select("id, course_id, title, published_at")
+    .in("course_id", courseIds)
+    .eq("status", "published")
+    .order("published_at", { ascending: false })
+    .returns<
+      {
+        id: string;
+        course_id: string;
+        title: string;
+        published_at: string | null;
+      }[]
+    >();
+  const lessons = unwrap("lessons", lessonResult);
+
+  return lessons.flatMap((lesson) => {
+    const meta = courseMeta.get(lesson.course_id);
+    if (!meta) return [];
+    return [
+      {
+        id: lesson.id,
+        title: lesson.title,
+        subjectName: meta.subjectName,
+        className: meta.className,
+        publishedAt: lesson.published_at,
+      },
+    ];
+  });
+}
+
 export async function getParentView(
   supabase: SupabaseClient,
   childId: string | undefined,
