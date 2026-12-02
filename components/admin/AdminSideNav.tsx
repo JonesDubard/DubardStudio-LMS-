@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   Files,
   GraduationCap,
   LayoutDashboard,
@@ -54,6 +55,12 @@ const navItems: {
     href: "/admin/assignments",
     icon: Files,
     match: (path: string) => path.startsWith("/admin/assignments"),
+  },
+  {
+    label: "Reports",
+    href: "/admin/reports",
+    icon: BarChart3,
+    match: (path: string) => path.startsWith("/admin/reports"),
   },
   {
     label: "Settings",
