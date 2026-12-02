@@ -65,15 +65,15 @@ export function DeleteLessonButton({
             role="dialog"
             aria-modal="true"
             aria-labelledby={`delete-lesson-${lessonId}`}
-            className="w-full max-w-lg rounded-lg border border-line bg-surface p-6 shadow-lift"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
           >
             <h2
               id={`delete-lesson-${lessonId}`}
-              className="text-lg font-semibold tracking-tight text-ink"
+              className="text-lg font-bold tracking-tight text-product-navy"
             >
               Delete lesson
             </h2>
-            <p className="mt-3 text-sm text-ink-secondary">
+            <p className="mt-3 text-sm text-slate-500">
               Are you sure you want to delete this lesson? This cannot be undone.
             </p>
             {error ? <p className={`mt-3 ${alertError}`}>{error}</p> : null}

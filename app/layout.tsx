@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { DM_Mono, DM_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { DevServiceWorkerReset } from "@/components/shared/DevServiceWorkerReset";
 import { brandStyleText } from "@/lib/branding/colors";
 import { readShellBrand } from "@/lib/branding/shell";
 import "./globals.css";
 
-const inter = Inter({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-dm-sans",
+});
+
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-dm-mono",
 });
 
 export const metadata: Metadata = {
@@ -24,7 +31,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const brand = await readShellBrand();
 
   return (
-    <html lang="en" className={`${inter.variable} scroll-smooth`}>
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${dmMono.variable} scroll-smooth`}
+    >
       <body suppressHydrationWarning>
         {process.env.NODE_ENV === "development" ? <DevServiceWorkerReset /> : null}
         <style>{brandStyleText(brand.primary, brand.secondary)}</style>

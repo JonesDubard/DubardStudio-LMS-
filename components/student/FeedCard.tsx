@@ -24,21 +24,21 @@ export function FeedCard({
 }: FeedCardProps) {
   return (
     <article
-      className={`flex h-full flex-col rounded-xl border border-line bg-surface p-4 text-ink shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-md ${className}`.trim()}
+      className={`flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 text-ink shadow-card transition-[border-color,box-shadow] duration-200 hover:border-slate-300 hover:shadow-lift ${className}`.trim()}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
             {eyebrow}
           </p>
-          <h3 className="mt-1 break-words text-base font-semibold tracking-tight text-ink">
+          <h3 className="mt-1 break-words text-base font-bold tracking-tight text-product-navy">
             {title}
           </h3>
           <p className="mt-1 text-sm text-ink-secondary">{meta}</p>
         </div>
 
         {showMark ? (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-ink-muted">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
             <BookOpen size={16} strokeWidth={1.75} aria-hidden />
           </div>
         ) : null}

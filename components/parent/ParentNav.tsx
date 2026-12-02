@@ -7,6 +7,7 @@ import { NavIconBadge } from "@/components/shared/NavIconBadge";
 import { SchoolMark } from "@/components/shared/SchoolMark";
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import {
+  mobileDock,
   navLabel,
   navLink,
   navLinkActive,
@@ -73,7 +74,7 @@ export function ParentNav({
 
       <nav
         aria-label="Parent"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md md:hidden"
+        className={mobileDock}
       >
         <div className="mx-auto grid w-full grid-cols-5">
           {items.map((item) => {
@@ -93,7 +94,7 @@ export function ParentNav({
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                     active
-                      ? "bg-brand-primary/10 text-brand-primary"
+                      ? "bg-emeraldBrand/15 text-emeraldBrand"
                       : "text-ink-muted"
                   }`}
                 >

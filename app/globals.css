@@ -3,54 +3,56 @@
 @tailwind utilities;
 
 /*
-  Neutral fallback when a school has not configured branding (FR-2.3.5).
-  School colors override --brand-primary and --brand-secondary at runtime.
+  Dubard Brand DNA fallbacks (SlipDesk → TerraLearn).
+  School colors still override --brand-primary and --brand-secondary at runtime.
   Hover, subtle, and focus tokens are derived from the primary so they follow it.
 */
 :root {
-  --brand-primary: #333333;
-  --brand-secondary: #666666;
+  --brand-primary: #002147;
+  --brand-secondary: #50c878;
   --brand-bg: #f8fafc;
-  --brand-text: #0f172a;
+  --brand-text: #002147;
   --brand-hover: color-mix(in srgb, var(--brand-primary) 86%, black);
   --brand-active: color-mix(in srgb, var(--brand-primary) 74%, black);
   --brand-subtle: color-mix(in srgb, var(--brand-primary) 8%, white);
   --brand-border: color-mix(in srgb, var(--brand-primary) 24%, white);
-  --brand-ring: color-mix(in srgb, var(--brand-primary) 32%, transparent);
+  --brand-ring: color-mix(in srgb, var(--brand-secondary) 45%, transparent);
 
-  --surface-page: #f6f8fc;
+  --surface-page: #f8fafc;
   --surface-primary: #ffffff;
-  --surface-secondary: #f6f8fc;
-  --surface-disabled: #eef2f7;
+  --surface-secondary: #f1f5f9;
+  --surface-disabled: #e2e8f0;
 
-  --text-primary: #172033;
+  --text-primary: #002147;
   --text-secondary: #64748b;
-  --text-muted: #64748b;
+  --text-muted: #94a3b8;
   --text-disabled: #94a3b8;
 
-  --border-primary: #e5eaf1;
+  --border-primary: #e2e8f0;
   --border-subtle: #f1f5f9;
   --border-strong: #cbd5e1;
 
-  /* Dark enough for small text on white and on the subtle fills. */
-  --success: #0f7a5a;
-  --success-subtle: #e8f7f1;
-  --success-border: #b7e4d2;
-  --warning: #9a6410;
-  --warning-subtle: #fbf6ea;
-  --warning-border: #f0ddb0;
-  --danger: #b33a3a;
-  --danger-subtle: #fdf2f2;
-  --danger-border: #f3c7c7;
-  --danger-ring: rgb(179 58 58 / 0.28);
-  --info: #1d4ed8;
-  --info-subtle: #eaf0ff;
-  --info-border: #c9d7fb;
-  --overlay: rgb(23 32 51 / 0.4);
+  --success: #50c878;
+  --success-subtle: #f0fdf4;
+  --success-border: #86efac;
+  --warning: #f59e0b;
+  --warning-subtle: #fffbeb;
+  --warning-border: #fcd34d;
+  --danger: #dc2626;
+  --danger-subtle: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-ring: rgb(220 38 38 / 0.28);
+  --info: #3b82f6;
+  --info-subtle: #eff6ff;
+  --info-border: #bfdbfe;
+  --overlay: rgb(0 33 71 / 0.45);
 
-  --product-navy: #172b4d;
-  --product-blue: #2453db;
-  --product-blue-soft: #eaf0ff;
+  --product-navy: #002147;
+  --product-blue: #002147;
+  --product-blue-soft: #eef6f1;
+  --emerald: #50c878;
+  --emerald-hover: #3aa85f;
+  --emerald-pale: #a7f3c4;
 }
 
 @layer base {

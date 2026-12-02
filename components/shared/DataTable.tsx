@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
-import { surfaceCard } from "@/lib/ui/styles";
+import {
+  surfaceCard,
+  tableBodyCell,
+  tableHeaderCell,
+  tableRow,
+} from "@/lib/ui/styles";
 
 export type DataTableColumn = {
   key: string;
@@ -27,16 +32,16 @@ type DataTableProps = {
 export function DataTable({
   columns,
   rows,
-  headerCellClassName = "px-4 py-3 text-left text-xs font-medium text-ink-secondary",
-  bodyCellClassName = "px-4 py-3 align-middle text-ink",
+  headerCellClassName = tableHeaderCell,
+  bodyCellClassName = tableBodyCell,
   wrapperClassName = `overflow-x-auto ${surfaceCard}`,
   tableClassName = "w-full min-w-[40rem] text-sm",
-  rowClassName,
+  rowClassName = tableRow,
 }: DataTableProps) {
   return (
     <div className={wrapperClassName}>
       <table className={tableClassName}>
-        <thead className="border-b border-line bg-surface-muted text-left">
+        <thead className="border-b border-slate-200 bg-slate-50 text-left">
           <tr>
             {columns.map((column) => (
               <th
@@ -48,16 +53,9 @@ export function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody className={rowClassName ? "" : "divide-y divide-line"}>
+        <tbody>
           {rows.map((row) => (
-            <tr
-              key={row.id}
-              className={
-                rowClassName
-                  ? `transition-colors duration-150 ${rowClassName}`
-                  : "transition-colors duration-150 hover:bg-surface-muted"
-              }
-            >
+            <tr key={row.id} className={rowClassName}>
               {row.cells.map((cell, index) => (
                 <td
                   key={`${row.id}-${columns[index]?.key ?? index}`}

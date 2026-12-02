@@ -2,7 +2,10 @@ import { BookOpen, Palette, Users, Wifi, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { ProductComposition } from "@/components/marketing/ProductComposition";
-import { buttonProduct, buttonSecondary, surfaceCard } from "@/lib/ui/styles";
+import { buttonAccent, buttonSecondary, surfaceCard } from "@/lib/ui/styles";
+
+const eyebrow =
+  "font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand";
 
 const features: { icon: LucideIcon; title: string; body: string }[] = [
   {
@@ -60,10 +63,8 @@ export function MarketingHome() {
     <main>
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 md:pb-24 md:pt-16 lg:grid-cols-2 lg:gap-16">
         <div className="motion-rise max-w-xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-product-blue">
-            Academic delivery for Liberian schools
-          </p>
-          <h1 className="mt-3 text-balance text-4xl font-semibold tracking-tight text-ink sm:text-5xl sm:leading-[1.08]">
+          <p className={eyebrow}>Academic delivery for Liberian schools</p>
+          <h1 className="mt-3 text-balance text-4xl font-bold tracking-tight text-product-navy sm:text-5xl sm:leading-[1.08]">
             Your school&apos;s academic work. Finally, in one place.
           </h1>
           <p className="mt-5 text-base leading-7 text-ink-secondary sm:text-lg">
@@ -71,7 +72,7 @@ export function MarketingHome() {
             easier way to learn, and school leaders a clearer view of academic work.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/contact" className={`${buttonProduct} w-full sm:w-auto`}>
+            <Link href="/contact" className={`${buttonAccent} w-full sm:w-auto`}>
               Book a Pilot
             </Link>
             <a href="#features" className={`${buttonSecondary} w-full sm:w-auto`}>
@@ -84,12 +85,10 @@ export function MarketingHome() {
         </div>
       </section>
 
-      <section id="features" className="scroll-mt-20 border-t border-line bg-surface">
+      <section id="features" className="scroll-mt-20 border-t border-slate-200 bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-product-blue">
-            Features
-          </p>
-          <h2 className="mt-3 max-w-xl text-balance text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+          <p className={eyebrow}>Features</p>
+          <h2 className="mt-3 max-w-xl text-balance text-3xl font-bold tracking-tight text-product-navy md:text-4xl">
             Academic delivery that fits the school you already run.
           </h2>
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
@@ -98,10 +97,10 @@ export function MarketingHome() {
                 key={feature.title}
                 className={`${surfaceCard} p-5 hover:-translate-y-0.5 hover:shadow-lift`}
               >
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-product-soft text-product-blue">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emeraldBrand/15 text-emeraldBrand">
                   <feature.icon aria-hidden size={20} strokeWidth={1.75} />
                 </span>
-                <h3 className="mt-4 text-lg font-semibold tracking-tight text-ink">
+                <h3 className="mt-4 text-lg font-bold tracking-tight text-product-navy">
                   {feature.title}
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-ink-secondary">{feature.body}</p>
@@ -111,29 +110,27 @@ export function MarketingHome() {
         </div>
       </section>
 
-      <section id="roles" className="scroll-mt-20 border-t border-line">
+      <section id="roles" className="scroll-mt-20 border-t border-slate-200">
         <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-product-blue">
-            How it is used
-          </p>
-          <h2 className="mt-3 max-w-xl text-balance text-3xl font-semibold tracking-tight text-ink">
+          <p className={eyebrow}>How it is used</p>
+          <h2 className="mt-3 max-w-xl text-balance text-3xl font-bold tracking-tight text-product-navy">
             The same academic work, for each role that already has it.
           </h2>
           <ul className="mt-10 grid gap-4 md:grid-cols-3">
             <li className={`${surfaceCard} p-5`}>
-              <h3 className="text-base font-semibold text-ink">School leadership</h3>
+              <h3 className="text-base font-bold text-product-navy">School leadership</h3>
               <p className="mt-2 text-sm leading-6 text-ink-secondary">
                 Set the year, the people, and the school&apos;s own name and colours.
               </p>
             </li>
             <li className={`${surfaceCard} p-5`}>
-              <h3 className="text-base font-semibold text-ink">Teachers</h3>
+              <h3 className="text-base font-bold text-product-navy">Teachers</h3>
               <p className="mt-2 text-sm leading-6 text-ink-secondary">
                 Publish lessons and assignments, then open submissions to grade them.
               </p>
             </li>
             <li className={`${surfaceCard} p-5`}>
-              <h3 className="text-base font-semibold text-ink">Students</h3>
+              <h3 className="text-base font-bold text-product-navy">Students</h3>
               <p className="mt-2 text-sm leading-6 text-ink-secondary">
                 Open lessons and hand in assignments from a phone, then check released grades.
               </p>
@@ -142,13 +139,11 @@ export function MarketingHome() {
         </div>
       </section>
 
-      <section id="why" className="scroll-mt-20 border-t border-line bg-surface">
+      <section id="why" className="scroll-mt-20 border-t border-slate-200 bg-surface">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-12 md:gap-16 md:py-24">
           <div className="md:col-span-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-product-blue">
-              Why TerraLearn
-            </p>
-            <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            <p className={eyebrow}>Why TerraLearn</p>
+            <h2 className="mt-3 text-balance text-3xl font-bold tracking-tight text-product-navy md:text-4xl">
               One place for the academic work.
             </h2>
             <p className="mt-4 text-base leading-7 text-ink-secondary">
@@ -160,12 +155,12 @@ export function MarketingHome() {
             {reasons.map((reason, index) => (
               <li
                 key={reason.title}
-                className="border-t border-line py-6 first:border-t-0 first:pt-0 last:pb-0"
+                className="border-t border-slate-200 py-6 first:border-t-0 first:pt-0 last:pb-0"
               >
-                <p className="text-xs font-semibold tabular-nums text-product-blue">
+                <p className="font-mono text-xs font-semibold tabular-nums text-emeraldBrand">
                   {String(index + 1).padStart(2, "0")}
                 </p>
-                <h3 className="mt-2 text-lg font-semibold tracking-tight text-ink">
+                <h3 className="mt-2 text-lg font-bold tracking-tight text-product-navy">
                   {reason.title}
                 </h3>
                 <p className="mt-2 max-w-prose text-sm leading-6 text-ink-secondary">
@@ -182,7 +177,7 @@ export function MarketingHome() {
           <div className="max-w-2xl">
             <h2
               id="pilot-heading"
-              className="text-balance text-3xl font-semibold tracking-tight md:text-5xl md:leading-[1.1]"
+              className="text-balance text-3xl font-bold tracking-tight md:text-5xl md:leading-[1.1]"
             >
               Bring your school into a better way of delivering academic work.
             </h2>
@@ -190,20 +185,17 @@ export function MarketingHome() {
               TerraLearn is welcoming a limited number of pilot schools. Let&apos;s explore
               how it could work for your school.
             </p>
-            <Link
-              href="/contact"
-              className="mt-8 inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-product-navy transition-colors duration-200 hover:bg-product-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-product-navy"
-            >
+            <Link href="/contact" className={`${buttonAccent} mt-8`}>
               Apply for a Pilot
             </Link>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-line">
+      <section className="border-t border-slate-200">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 md:flex-row md:items-end md:justify-between md:py-24">
           <div className="max-w-xl">
-            <h2 className="text-balance text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            <h2 className="text-balance text-3xl font-bold tracking-tight text-product-navy md:text-4xl">
               Let&apos;s explore what TerraLearn could do for your school.
             </h2>
             <p className="mt-4 text-base leading-7 text-ink-secondary">
@@ -211,7 +203,7 @@ export function MarketingHome() {
               discuss a possible pilot.
             </p>
           </div>
-          <Link href="/contact" className={`${buttonProduct} w-full shrink-0 sm:w-auto`}>
+          <Link href="/contact" className={`${buttonAccent} w-full shrink-0 sm:w-auto`}>
             Book a Pilot
           </Link>
         </div>

@@ -127,7 +127,7 @@ export function MobileNavBar({
       {dockItems ? (
         <nav
           aria-label="Teacher quick navigation"
-          className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-dock backdrop-blur-md md:hidden"
         >
           <div className="mx-auto grid w-full grid-cols-5">
             {dockItems.map((item) => {
@@ -143,7 +143,7 @@ export function MobileNavBar({
                 >
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                      item.active ? "bg-brand-primary/10 text-brand-primary" : "text-ink-muted"
+                      item.active ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
                     }`}
                   >
                     <Icon size={18} strokeWidth={1.75} aria-hidden />
@@ -167,7 +167,7 @@ export function MobileNavBar({
             >
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                  moreActive ? "bg-brand-primary/10 text-brand-primary" : "text-ink-muted"
+                  moreActive ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
                 }`}
               >
                 <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden />
