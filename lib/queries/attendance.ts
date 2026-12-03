@@ -2,6 +2,7 @@
  * Attendance reads. RLS scopes rows; do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getClasses } from "@/lib/queries/academic";
 import { getTeacherCourses } from "@/lib/queries/lessons";
 
 type QueryError = { message: string };
@@ -23,6 +24,15 @@ export type AttendanceStudent = {
 export type AttendanceMark = {
   studentId: string;
   status: AttendanceStatus;
+};
+
+export type AdminAttendanceClassOverview = {
+  classId: string;
+  className: string;
+  marked: boolean;
+  present: number;
+  absent: number;
+  late: number;
 };
 
 function unwrap<T>(
@@ -134,6 +144,52 @@ export async function getAttendanceForDate(
   return rows.flatMap((row) => {
     if (!isAttendanceStatus(row.status)) return [];
     return [{ studentId: row.student_id, status: row.status }];
+  });
+}
+
+/** School-wide attendance snapshot for one date (admin RLS). */
+export async function getAdminAttendanceOverview(
+  supabase: SupabaseClient,
+  date: string,
+): Promise<AdminAttendanceClassOverview[]> {
+  const classes = await getClasses(supabase);
+  if (classes.length === 0) return [];
+
+  const attendanceResult = await supabase
+    .from("attendance")
+    .select("class_id, status")
+    .eq("date", date)
+    .returns<{ class_id: string; status: string }[]>();
+  const rows = unwrap("attendance", attendanceResult);
+
+  const countsByClass = new Map<
+    string,
+    { present: number; absent: number; late: number; marked: boolean }
+  >();
+  for (const row of rows) {
+    const current = countsByClass.get(row.class_id) ?? {
+      present: 0,
+      absent: 0,
+      late: 0,
+      marked: false,
+    };
+    current.marked = true;
+    if (row.status === "present") current.present += 1;
+    else if (row.status === "absent") current.absent += 1;
+    else if (row.status === "late") current.late += 1;
+    countsByClass.set(row.class_id, current);
+  }
+
+  return classes.map((entry) => {
+    const counts = countsByClass.get(entry.id);
+    return {
+      classId: entry.id,
+      className: entry.name,
+      marked: counts?.marked ?? false,
+      present: counts?.present ?? 0,
+      absent: counts?.absent ?? 0,
+      late: counts?.late ?? 0,
+    };
   });
 }
 

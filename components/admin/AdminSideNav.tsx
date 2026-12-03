@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  CalendarCheck,
   Files,
   GraduationCap,
   LayoutDashboard,
@@ -61,6 +62,12 @@ const navItems: {
     href: "/admin/reports",
     icon: BarChart3,
     match: (path: string) => path.startsWith("/admin/reports"),
+  },
+  {
+    label: "Attendance",
+    href: "/admin/attendance",
+    icon: CalendarCheck,
+    match: (path: string) => path.startsWith("/admin/attendance"),
   },
   {
     label: "Settings",
