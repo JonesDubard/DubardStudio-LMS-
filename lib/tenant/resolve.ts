@@ -18,11 +18,19 @@ function labelBeforeRoot(host: string, root: string): string | null | undefined 
   return prefix;
 }
 
+/** Map staging-* preview hosts to the real tenant slug used in the DB. */
+function stripStagingPrefix(label: string): string | null {
+  if (!label.startsWith("staging-")) return label;
+  const stripped = label.slice("staging-".length);
+  return stripped.length > 0 ? stripped : null;
+}
+
 /**
  * Returns the tenant subdomain for a hostname, or null for the root site.
  * A tenant host is exactly one label in front of NEXT_PUBLIC_ROOT_DOMAIN.
  * `www` is treated as the root site. `localhost` is also a root so local
  * hosts such as pilotschool.localhost resolve during development.
+ * Hosts like `staging-pilot1` map to `pilot1` for DB lookup.
  */
 export function resolveTenantSubdomain(hostname: string): string | null {
   const host = normalizeHostname(hostname);
@@ -36,7 +44,9 @@ export function resolveTenantSubdomain(hostname: string): string | null {
 
   for (const root of roots) {
     const label = labelBeforeRoot(host, root);
-    if (label !== undefined) return label;
+    if (label !== undefined) {
+      return label === null ? null : stripStagingPrefix(label);
+    }
   }
 
   return null;
