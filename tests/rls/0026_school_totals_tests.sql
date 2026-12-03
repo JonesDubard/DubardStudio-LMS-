@@ -30,13 +30,13 @@ INSERT INTO rls_test.before SELECT * FROM public.school_status_totals();
 
 -- 2 active, 3 trial, 1 suspended, 1 cancelled
 INSERT INTO public.tenants (name, subdomain, contact_name, contact_email, subscription_status, onboarding_status, primary_color, secondary_color) VALUES
- ('T A1','t0020-a1','x','x@example.test','active','provisioning','#1F3A5F','#F2A900'),
- ('T A2','t0020-a2','x','x@example.test','active','provisioning','#1F3A5F','#F2A900'),
- ('T T1','t0020-t1','x','x@example.test','trial','provisioning','#1F3A5F','#F2A900'),
- ('T T2','t0020-t2','x','x@example.test','trial','provisioning','#1F3A5F','#F2A900'),
- ('T T3','t0020-t3','x','x@example.test','trial','provisioning','#1F3A5F','#F2A900'),
- ('T S1','t0020-s1','x','x@example.test','suspended','provisioning','#1F3A5F','#F2A900'),
- ('T C1','t0020-c1','x','x@example.test','cancelled','provisioning','#1F3A5F','#F2A900');
+ ('T A1','t0020-a1','x','x@example.test','active','not_started','#1F3A5F','#F2A900'),
+ ('T A2','t0020-a2','x','x@example.test','active','not_started','#1F3A5F','#F2A900'),
+ ('T T1','t0020-t1','x','x@example.test','trial','not_started','#1F3A5F','#F2A900'),
+ ('T T2','t0020-t2','x','x@example.test','trial','not_started','#1F3A5F','#F2A900'),
+ ('T T3','t0020-t3','x','x@example.test','trial','not_started','#1F3A5F','#F2A900'),
+ ('T S1','t0020-s1','x','x@example.test','suspended','not_started','#1F3A5F','#F2A900'),
+ ('T C1','t0020-c1','x','x@example.test','cancelled','not_started','#1F3A5F','#F2A900');
 
 SET LOCAL ROLE service_role;
 SELECT rls_test.is('totals grew by exactly the schools just added, per status',

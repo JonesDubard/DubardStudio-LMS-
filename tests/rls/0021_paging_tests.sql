@@ -22,7 +22,7 @@ SELECT rls_test.is('page size: default 20, capped at 100, at least 1',
 -- 150 schools; every 3 share a created_at so the id tiebreak matters.
 INSERT INTO public.tenants (name, subdomain, contact_name, contact_email, subscription_status, onboarding_status,
                             primary_color, secondary_color, created_at)
-SELECT 'P ' || g, 't0021-' || lpad(g::text, 3, '0'), 'x', 'x@example.test', 'trial', 'provisioning',
+SELECT 'P ' || g, 't0021-' || lpad(g::text, 3, '0'), 'x', 'x@example.test', 'trial', 'not_started',
        '#1F3A5F', '#F2A900', timestamptz '2026-01-01 00:00:00+00' + ((g / 3) * interval '1 minute')
 FROM generate_series(1, 150) g;
 
