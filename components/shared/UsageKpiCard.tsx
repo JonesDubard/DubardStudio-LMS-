@@ -10,8 +10,8 @@ type UsageKpiCardProps = {
 };
 
 const iconToneClasses = {
-  neutral: "bg-surface-muted text-ink-secondary",
-  success: "bg-success-subtle text-success",
+  neutral: "bg-emeraldBrand/15 text-emeraldBrand",
+  success: "bg-success-subtle text-emeraldBrand",
   info: "bg-info-subtle text-info",
 } as const;
 
@@ -25,14 +25,14 @@ export function UsageKpiCard({
   return (
     <Card className="flex min-h-32 items-start justify-between gap-4 p-5">
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
           {label}
         </p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+        <p className="mt-2 text-2xl font-bold tracking-tight text-product-navy">
           {value}
         </p>
         <p className="mt-1 text-xs text-ink-secondary">{detail}</p>
-        <span className="mt-3 inline-flex rounded-full border border-brand-border bg-brand-subtle px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-primary">
+        <span className="mt-3 inline-flex rounded-full border border-success-border bg-success-subtle px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-product-navy">
           Preview Data
         </span>
       </div>

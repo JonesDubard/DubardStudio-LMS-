@@ -17,17 +17,30 @@ let offlineShellRevision = 0;
 for (let index = 0; index < assetManifest.length; index += 1) {
   offlineShellRevision = Math.imul(31, offlineShellRevision) + assetManifest.charCodeAt(index);
 }
+const shellRevision = (offlineShellRevision >>> 0).toString(36);
 
-const offlineFallback = {
+const studentOfflineFallback = {
   handlerDidError: async () =>
     Response.redirect(new URL("/offline", self.location.origin).href, 302),
 };
 
+const parentOfflineFallback = {
+  handlerDidError: async () =>
+    Response.redirect(new URL("/parent/offline", self.location.origin).href, 302),
+};
+
+function matchesPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 const serwist = new Serwist({
   precacheEntries: [
     ...buildAssets,
-    // This route contains no user data and renders lesson contents from Dexie.
-    { url: "/offline", revision: (offlineShellRevision >>> 0).toString(36) },
+    // These routes contain no user data and render lesson contents from Dexie.
+    { url: "/offline", revision: shellRevision },
+    { url: "/parent/offline", revision: `${shellRevision}-p` },
   ],
   skipWaiting: true,
   clientsClaim: true,
@@ -40,18 +53,31 @@ const serwist = new Serwist({
         url.pathname !== "/offline" &&
         !url.pathname.startsWith("/api/") &&
         !url.pathname.startsWith("/__offline-pdf/") &&
-        [
+        matchesPrefix(url.pathname, [
           "/feed",
           "/classes",
           "/library",
           "/grades",
           "/assignments",
           "/lessons",
-        ].some(
-          (prefix) =>
-            url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
-        ),
-      handler: new NetworkOnly({ plugins: [offlineFallback] }),
+        ]),
+      handler: new NetworkOnly({ plugins: [studentOfflineFallback] }),
+    },
+    {
+      matcher: ({ request, sameOrigin, url }) =>
+        sameOrigin &&
+        request.mode === "navigate" &&
+        url.pathname !== "/parent/offline" &&
+        !url.pathname.startsWith("/api/") &&
+        !url.pathname.startsWith("/__offline-pdf/") &&
+        matchesPrefix(url.pathname, [
+          "/parent/home",
+          "/parent/assignments",
+          "/parent/library",
+          "/parent/grades",
+          "/parent/lessons",
+        ]),
+      handler: new NetworkOnly({ plugins: [parentOfflineFallback] }),
     },
     {
       matcher: ({ sameOrigin, url }) =>

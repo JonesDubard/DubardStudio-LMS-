@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { AlertCircle, Calendar, Clock, Inbox } from "lucide-react";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { FeedCard } from "@/components/student/FeedCard";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -10,7 +10,7 @@ import { PrimaryButton } from "@/components/shared/PrimaryButton";
 import { getStudentFeed, type StudentFeedItem } from "@/lib/queries/student";
 import { previewAnnouncements } from "@/lib/announcements/preview";
 import { createClient } from "@/lib/supabase/server";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { buttonPrimary } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Student Feed",
@@ -33,7 +33,43 @@ function FeedSection({
   );
 }
 
-function renderItem(item: StudentFeedItem) {
+type AssignmentUrgency = "overdue" | "due-soon" | "upcoming";
+
+function assignmentUrgency(dueDate: string | null, now: Date): AssignmentUrgency {
+  if (!dueDate) return "upcoming";
+  const dueTime = new Date(dueDate).getTime();
+  if (!Number.isFinite(dueTime)) return "upcoming";
+  const remaining = dueTime - now.getTime();
+  if (remaining < 0) return "overdue";
+  if (remaining <= 3 * 24 * 60 * 60 * 1000) return "due-soon";
+  return "upcoming";
+}
+
+const urgencyStyles: Record<
+  AssignmentUrgency,
+  { card: string; badge: string; label: string; icon: typeof AlertCircle }
+> = {
+  overdue: {
+    card: "border-l-4 border-l-red-500",
+    badge: "border-red-200 bg-red-100 text-red-700",
+    label: "OVERDUE",
+    icon: AlertCircle,
+  },
+  "due-soon": {
+    card: "border-l-4 border-l-amber-500",
+    badge: "border-amber-200 bg-amber-100 text-amber-700",
+    label: "DUE SOON",
+    icon: Clock,
+  },
+  upcoming: {
+    card: "border-l-4 border-l-slate-300",
+    badge: "border-slate-200 bg-slate-100 text-slate-700",
+    label: "UPCOMING",
+    icon: Calendar,
+  },
+};
+
+function renderItem(item: StudentFeedItem, now: Date) {
   if (item.kind === "lesson") {
     return (
       <FeedCard
@@ -51,15 +87,34 @@ function renderItem(item: StudentFeedItem) {
     );
   }
 
+  const urgency = assignmentUrgency(item.dueDate, now);
+  const style = urgencyStyles[urgency];
+  const BadgeIcon = style.icon;
+
   return (
     <FeedCard
       key={`${item.kind}-${item.id}`}
       eyebrow={item.eyebrow}
       title={item.title}
       meta={item.meta}
-      badge={item.badge}
+      className={style.card}
+      badge={
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide ${style.badge}`}
+        >
+          <BadgeIcon size={14} strokeWidth={2} aria-hidden />
+          {style.label}
+        </span>
+      }
     >
-      <Link href={`/assignments/${item.id}`} className={`${buttonSecondary} min-h-11 w-full`}>
+      <Link
+        href={`/assignments/${item.id}`}
+        className={
+          urgency === "overdue"
+            ? "inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-transparent bg-red-600 px-4 py-2.5 text-sm font-semibold tracking-tight text-white shadow-sm transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 md:w-auto"
+            : `${buttonPrimary} w-full md:w-auto`
+        }
+      >
         {item.actionLabel}
       </Link>
     </FeedCard>
@@ -69,6 +124,7 @@ function renderItem(item: StudentFeedItem) {
 export default async function StudentFeedPage() {
   const supabase = await createClient();
   const feed = await getStudentFeed(supabase);
+  const now = new Date();
   const assignments = feed.items.filter((item) => item.kind === "assignment");
   const lessons = feed.items.filter((item) => item.kind === "lesson");
 
@@ -96,13 +152,15 @@ export default async function StudentFeedPage() {
             <div className="space-y-6">
               {assignments.length > 0 ? (
                 <FeedSection title="To hand in">
-                  <div className="grid grid-cols-1 gap-3">{assignments.map(renderItem)}</div>
+                  <div className="grid grid-cols-1 gap-3">
+                    {assignments.map((item) => renderItem(item, now))}
+                  </div>
                 </FeedSection>
               ) : null}
               {lessons.length > 0 ? (
                 <FeedSection title="Lessons">
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {lessons.map(renderItem)}
+                    {lessons.map((item) => renderItem(item, now))}
                   </div>
                 </FeedSection>
               ) : null}

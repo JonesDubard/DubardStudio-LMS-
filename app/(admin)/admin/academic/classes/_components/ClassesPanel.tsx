@@ -45,17 +45,25 @@ export function ClassesPanel({
       <div className="flex items-center justify-end">
         <AddClassButton label="Add class" />
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
-        <table className="w-full min-w-[36rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-          <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-card">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left">
             <tr>
-              <th className="px-4 py-3">Class</th>
-              <th className="px-4 py-3">Students</th>
-              <th className="px-4 py-3">Teachers</th>
-              <th className="px-4 py-3">Actions</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Class
+              </th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Students
+              </th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Teachers
+              </th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Actions
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {classes.length === 0 ? (
               <tr>
                 <td className="px-4 py-6 text-sm text-ink-secondary" colSpan={4}>
@@ -64,19 +72,22 @@ export function ClassesPanel({
               </tr>
             ) : (
               classes.map((row) => (
-                <tr key={row.id}>
-                  <td className="px-4 py-3">
+                <tr
+                  key={row.id}
+                  className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50"
+                >
+                  <td className="px-4 py-4">
                     {classDisplayName(
                       row.name,
                       row.id,
                       classes.map((item) => item.name),
                     )}
                   </td>
-                  <td className="px-4 py-3">{studentCountByClass[row.id] ?? 0}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-4">{studentCountByClass[row.id] ?? 0}</td>
+                  <td className="px-4 py-4">
                     {(teachersByClass[row.id] ?? []).join(", ") || "Unassigned"}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-4">
                     <div className="flex flex-nowrap items-center gap-1">
                       <button
                         type="button"

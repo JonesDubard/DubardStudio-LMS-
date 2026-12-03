@@ -1,24 +1,46 @@
 "use client";
 
-import { Award, BookOpen, ClipboardList, Home, Settings } from "lucide-react";
+import {
+  Award,
+  BookOpen,
+  ClipboardList,
+  Download,
+  Home,
+  Settings,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import type { LucideIcon } from "lucide-react";
 import { NavIconBadge } from "@/components/shared/NavIconBadge";
 import { SchoolMark } from "@/components/shared/SchoolMark";
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import {
+  mobileDock,
   navLabel,
   navLink,
   navLinkActive,
   sideNavAside,
 } from "@/lib/ui/styles";
 
-const items = [
+const sideItems: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}[] = [
   { href: "/parent/home", label: "Home", icon: Home },
   { href: "/parent/assignments", label: "Assignments", icon: ClipboardList },
   { href: "/parent/library", label: "Library", icon: BookOpen },
+  { href: "/parent/offline", label: "Offline", icon: Download },
   { href: "/parent/grades", label: "Grades", icon: Award },
   { href: "/settings", label: "Settings", icon: Settings },
+];
+
+const dockHrefs = [
+  "/parent/home",
+  "/parent/assignments",
+  "/parent/offline",
+  "/parent/grades",
+  "/parent/library",
 ];
 
 export function ParentNav({
@@ -39,8 +61,14 @@ export function ParentNav({
   }
 
   function isActive(href: string) {
-    return href === "/parent/home" ? pathname === "/parent/home" : pathname.startsWith(href);
+    if (href === "/parent/home") return pathname === "/parent/home";
+    if (href === "/parent/offline") {
+      return pathname === "/parent/offline" || pathname.startsWith("/parent/offline/");
+    }
+    return pathname.startsWith(href);
   }
+
+  const dockItems = sideItems.filter((item) => dockHrefs.includes(item.href));
 
   return (
     <>
@@ -50,7 +78,7 @@ export function ParentNav({
           <p className={`mt-3 text-xs font-medium text-ink-muted ${navLabel}`}>Parent</p>
         </div>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-          {items.map((item) => {
+          {sideItems.map((item) => {
             const active = isActive(item.href);
             return (
               <Link
@@ -71,12 +99,9 @@ export function ParentNav({
         </div>
       </aside>
 
-      <nav
-        aria-label="Parent"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md md:hidden"
-      >
+      <nav aria-label="Parent" className={mobileDock}>
         <div className="mx-auto grid w-full grid-cols-5">
-          {items.map((item) => {
+          {dockItems.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             return (
@@ -93,7 +118,7 @@ export function ParentNav({
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                     active
-                      ? "bg-brand-primary/10 text-brand-primary"
+                      ? "bg-emeraldBrand/15 text-emeraldBrand"
                       : "text-ink-muted"
                   }`}
                 >

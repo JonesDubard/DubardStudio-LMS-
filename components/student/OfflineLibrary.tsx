@@ -3,12 +3,17 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Card } from "@/components/shared/Card";
+import type { OfflineAllowedRole } from "@/components/student/SaveOfflineButton";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { offlineDb, type SavedLesson } from "@/lib/offline/db";
 import { createClient } from "@/lib/supabase/client";
 import { buttonSecondary } from "@/lib/ui/styles";
 
-export function OfflineLibrary() {
+type OfflineLibraryProps = {
+  allowedRole: OfflineAllowedRole;
+};
+
+export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
   const [lessons, setLessons] = useState<SavedLesson[]>([]);
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,10 +38,12 @@ export function OfflineLibrary() {
 
       const claims = readAccessTokenClaims(session.access_token);
       const tenantId = claims.tenantId;
-      const studentId = session.user.id;
-      if (!tenantId || !claims.app_roles.includes("student")) {
+      const userId = session.user.id;
+      if (!tenantId || !claims.app_roles.includes(allowedRole)) {
         if (active && currentRequestId === requestId) {
-          setError("Sign in with a student account to view offline lessons.");
+          setError(
+            `Sign in with a ${allowedRole} account to view offline lessons.`,
+          );
           setLoading(false);
         }
         return;
@@ -44,8 +51,8 @@ export function OfflineLibrary() {
 
       try {
         const savedLessons = await offlineDb.saved_lessons
-          .where("[tenantId+studentId]")
-          .equals([tenantId, studentId])
+          .where("[tenantId+userId]")
+          .equals([tenantId, userId])
           .toArray();
         if (active && currentRequestId === requestId) {
           setLessons(savedLessons.sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
@@ -83,7 +90,7 @@ export function OfflineLibrary() {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [allowedRole]);
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-8 md:py-8">
@@ -111,7 +118,7 @@ export function OfflineLibrary() {
           url.startsWith("/__offline-pdf/"),
         );
         return (
-          <Card key={`${lesson.tenantId}:${lesson.studentId}:${lesson.id}`} className="p-5">
+          <Card key={`${lesson.tenantId}:${lesson.userId}:${lesson.id}`} className="p-5">
             <p className="text-xs font-medium text-ink-muted">
               Saved {new Date(lesson.savedAt).toLocaleString()}
             </p>
@@ -142,7 +149,7 @@ export function OfflineLibrary() {
                   <div className="mt-4">
                     <h3 className="text-sm font-semibold text-ink">PDF files</h3>
                     <ul className="mt-2 space-y-2">
-                        {cachedPdfs.map((url, index) => (
+                      {cachedPdfs.map((url, index) => (
                         <li key={url}>
                           <a
                             href={url}

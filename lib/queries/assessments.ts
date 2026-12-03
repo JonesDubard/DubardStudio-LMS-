@@ -134,6 +134,43 @@ export async function getTeacherAssessments(
   return unwrap("assessments", result).map(toAssessment);
 }
 
+export async function getTeacherPendingSubmissionCounts(
+  supabase: SupabaseClient,
+  assessmentIds: string[],
+): Promise<Record<string, number>> {
+  const ids = [...new Set(assessmentIds)];
+  if (ids.length === 0) return {};
+
+  const [submissionResult, gradeResult] = await Promise.all([
+    supabase
+      .from("submissions")
+      .select("id, assessment_id")
+      .in("assessment_id", ids)
+      .returns<{ id: string; assessment_id: string }[]>(),
+    supabase
+      .from("grades")
+      .select("submission_id")
+      .in("assessment_id", ids)
+      .not("submission_id", "is", null)
+      .not("released_at", "is", null)
+      .returns<{ submission_id: string | null }[]>(),
+  ]);
+  const submissions = unwrap("submissions", submissionResult);
+  const releasedSubmissionIds = new Set(
+    unwrap("grades", gradeResult).flatMap((row) =>
+      row.submission_id ? [row.submission_id] : [],
+    ),
+  );
+  const counts = Object.fromEntries(ids.map((id) => [id, 0]));
+
+  for (const submission of submissions) {
+    if (!releasedSubmissionIds.has(submission.id)) {
+      counts[submission.assessment_id] = (counts[submission.assessment_id] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
 export async function getAssessmentDetails(
   supabase: SupabaseClient,
   assessmentId: string,

@@ -17,8 +17,10 @@ export default async function ContactPage() {
   return (
     <main className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:py-16 lg:grid-cols-12 lg:gap-16 lg:py-20">
       <div className="lg:col-span-5">
-        <p className="text-sm font-medium text-brand-primary">Book a pilot</p>
-        <h1 className="mt-3 text-balance text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+          Book a pilot
+        </p>
+        <h1 className="mt-3 text-balance text-3xl font-bold tracking-tight text-product-navy md:text-4xl">
           Let&apos;s explore what TerraLearn could do for your school.
         </h1>
         <p className="mt-4 text-base leading-7 text-ink-secondary">
