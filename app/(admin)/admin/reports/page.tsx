@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ReportCardsClient } from "@/components/admin/ReportCardsClient";
+import { ReportCardsClient } from "@/components/reports/ReportCardsClient";
 import { readShellBrand } from "@/lib/branding/shell";
 import { getAcademicYears, getClasses, getTerms } from "@/lib/queries/academic";
 import { createClient } from "@/lib/supabase/server";
@@ -33,8 +33,7 @@ export default async function AdminReportsPage() {
           Report cards
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Review grades and attendance by class and term, then print a branded
-          student report card.
+          Subject averages and letter grades by class and term, ready to print.
         </p>
       </header>
 

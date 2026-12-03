@@ -76,10 +76,10 @@ export function ReportCardPrintView({
       </section>
 
       <section className="space-y-2">
-        <h4 className="text-sm font-bold text-product-navy">Score breakdown</h4>
-        {report.grades.length === 0 ? (
+        <h4 className="text-sm font-bold text-product-navy">Subjects</h4>
+        {report.subjects.length === 0 ? (
           <p className="text-sm text-ink-secondary">
-            No grades recorded for this term.
+            No subject averages recorded for this term.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -90,29 +90,22 @@ export function ReportCardPrintView({
                     Subject
                   </th>
                   <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Type
+                    Percentage
                   </th>
                   <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Assessment
-                  </th>
-                  <th className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Score
+                    Letter grade
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {report.grades.map((grade, index) => (
-                  <tr
-                    key={`${grade.subjectName}-${grade.assessmentTitle}-${index}`}
-                    className="border-t border-slate-200"
-                  >
-                    <td className="px-3 py-2 text-ink">{grade.subjectName}</td>
-                    <td className="px-3 py-2 capitalize text-ink-secondary">
-                      {grade.assessmentType}
-                    </td>
-                    <td className="px-3 py-2 text-ink">{grade.assessmentTitle}</td>
+                {report.subjects.map((row) => (
+                  <tr key={row.subject} className="border-t border-slate-200">
                     <td className="px-3 py-2 font-semibold text-product-navy">
-                      {grade.scoreLabel}
+                      {row.subject}
+                    </td>
+                    <td className="px-3 py-2 text-ink">{row.percentage}%</td>
+                    <td className="px-3 py-2 font-semibold text-product-navy">
+                      {row.letterGrade}
                     </td>
                   </tr>
                 ))}

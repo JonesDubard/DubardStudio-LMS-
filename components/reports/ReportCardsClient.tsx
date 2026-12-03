@@ -3,12 +3,12 @@
 import { useEffect, useState, useTransition } from "react";
 import { Printer } from "lucide-react";
 import { Modal } from "@/app/(admin)/admin/academic/_components/Modal";
+import { ReportCardPrintView } from "@/components/reports/ReportCardPrintView";
+import { DataTable } from "@/components/shared/DataTable";
 import {
   fetchReportStudents,
   fetchStudentReport,
-} from "@/app/(admin)/admin/reports/actions";
-import { ReportCardPrintView } from "@/components/admin/ReportCardPrintView";
-import { DataTable } from "@/components/shared/DataTable";
+} from "@/lib/reports/actions";
 import type { StudentReportData } from "@/lib/queries/reports";
 import type { Class, Term } from "@/lib/types/academic";
 import {
@@ -19,8 +19,10 @@ import {
   fieldLabel,
 } from "@/lib/ui/styles";
 
+export type ReportClassOption = Pick<Class, "id" | "name">;
+
 type ReportCardsClientProps = {
-  classes: Class[];
+  classes: ReportClassOption[];
   terms: Term[];
   initialClassId: string | null;
   initialTermId: string | null;
@@ -213,6 +215,7 @@ export function ReportCardsClient({
           aside,
           nav,
           [aria-label="School Admin"],
+          [aria-label="Teacher"],
           .print\\:hidden {
             display: none !important;
           }

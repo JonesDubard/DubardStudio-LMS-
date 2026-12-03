@@ -2,27 +2,18 @@
  * Report card aggregates. RLS scopes all reads; do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AssessmentType } from "@/lib/types/assessments";
 
 type QueryError = { message: string };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ASSESSMENT_TYPES: AssessmentType[] = [
-  "assignment",
-  "quiz",
-  "test",
-  "exam",
-];
+export type ReportLetterGrade = "A" | "B" | "C" | "D" | "F";
 
-export type ReportGradeRow = {
-  subjectName: string;
-  assessmentTitle: string;
-  assessmentType: AssessmentType;
-  score: number | null;
-  maxScore: number | null;
-  scoreLabel: string;
+export type ReportSubjectRow = {
+  subject: string;
+  percentage: number;
+  letterGrade: ReportLetterGrade;
 };
 
 export type StudentReportData = {
@@ -30,7 +21,7 @@ export type StudentReportData = {
   studentName: string;
   className: string;
   termName: string;
-  grades: ReportGradeRow[];
+  subjects: ReportSubjectRow[];
   totalScore: number;
   totalMaxScore: number;
   aggregatePercentage: number | null;
@@ -45,6 +36,8 @@ export type ReportStudent = {
   id: string;
   name: string;
 };
+
+type ScorePair = { score: number; maxScore: number };
 
 function unwrap<T>(
   table: string,
@@ -64,45 +57,63 @@ function asNumber(value: number | string | null): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-function formatScore(score: number | null, max: number | null): string {
-  if (score === null) return "—";
-  const shown = Number.isInteger(score) ? String(score) : String(score);
-  return max === null ? shown : `${shown} / ${max}`;
+/** Letter grades: >90 A, >80 B, >70 C, >60 D, else F. */
+export function letterGradeFromPercentage(pct: number): ReportLetterGrade {
+  if (pct > 90) return "A";
+  if (pct > 80) return "B";
+  if (pct > 70) return "C";
+  if (pct > 60) return "D";
+  return "F";
 }
 
-function asAssessmentType(value: string): AssessmentType {
-  if (ASSESSMENT_TYPES.includes(value as AssessmentType)) {
-    return value as AssessmentType;
+function percentageFromTotals(totalScore: number, totalMaxScore: number): number | null {
+  if (totalMaxScore <= 0) return null;
+  return Math.round((totalScore / totalMaxScore) * 1000) / 10;
+}
+
+function groupSubjectsByName(
+  rows: { subjectName: string; score: number; maxScore: number }[],
+): ReportSubjectRow[] {
+  const bySubject = new Map<string, { score: number; maxScore: number }>();
+  for (const row of rows) {
+    if (!(row.maxScore > 0)) continue;
+    const current = bySubject.get(row.subjectName) ?? { score: 0, maxScore: 0 };
+    current.score += row.score;
+    current.maxScore += row.maxScore;
+    bySubject.set(row.subjectName, current);
   }
-  return "assignment";
+
+  return [...bySubject.entries()]
+    .flatMap(([subject, totals]) => {
+      const percentage = percentageFromTotals(totals.score, totals.maxScore);
+      if (percentage === null) return [];
+      return [
+        {
+          subject,
+          percentage,
+          letterGrade: letterGradeFromPercentage(percentage),
+        },
+      ];
+    })
+    .sort((a, b) => a.subject.localeCompare(b.subject));
 }
 
-/** Sum scores / max scores; null percentage when there is nothing countable. */
-export function computeAggregateAverage(grades: ReportGradeRow[]): {
+export function computeAggregateAverage(pairs: ScorePair[]): {
   totalScore: number;
   totalMaxScore: number;
   aggregatePercentage: number | null;
 } {
   let totalScore = 0;
   let totalMaxScore = 0;
-  for (const grade of grades) {
-    if (
-      grade.score === null ||
-      grade.maxScore === null ||
-      !(grade.maxScore > 0)
-    ) {
-      continue;
-    }
-    totalScore += grade.score;
-    totalMaxScore += grade.maxScore;
-  }
-  if (totalMaxScore <= 0) {
-    return { totalScore: 0, totalMaxScore: 0, aggregatePercentage: null };
+  for (const pair of pairs) {
+    if (!(pair.maxScore > 0)) continue;
+    totalScore += pair.score;
+    totalMaxScore += pair.maxScore;
   }
   return {
     totalScore,
     totalMaxScore,
-    aggregatePercentage: Math.round((totalScore / totalMaxScore) * 1000) / 10,
+    aggregatePercentage: percentageFromTotals(totalScore, totalMaxScore),
   };
 }
 
@@ -199,7 +210,6 @@ export async function getStudentReportData(
     className = classes[0]?.name ?? "Class";
   }
 
-  // Admin report cards: include scored rows of every assessment type (paper exams too).
   const gradeResult = await supabase
     .from("grades")
     .select("id, assessment_id, score")
@@ -208,24 +218,16 @@ export async function getStudentReportData(
     .returns<{ id: string; assessment_id: string; score: number | string | null }[]>();
   const grades = unwrap("grades", gradeResult);
 
-  let reportGrades: ReportGradeRow[] = [];
+  const scoredRows: { subjectName: string; score: number; maxScore: number }[] = [];
   if (grades.length > 0) {
     const assessmentResult = await supabase
       .from("assessments")
-      .select("id, course_id, title, max_score, type")
+      .select("id, course_id, max_score")
       .in(
         "id",
         unique(grades.map((grade) => grade.assessment_id)),
       )
-      .returns<
-        {
-          id: string;
-          course_id: string;
-          title: string;
-          max_score: number | string | null;
-          type: string;
-        }[]
-      >();
+      .returns<{ id: string; course_id: string; max_score: number | string | null }[]>();
     const assessments = unwrap("assessments", assessmentResult);
     const assessmentById = new Map(assessments.map((row) => [row.id, row]));
     const courseIds = unique(assessments.map((row) => row.course_id));
@@ -264,36 +266,27 @@ export async function getStudentReportData(
       unwrap("subjects", subjectResult).map((row) => [row.id, row.name]),
     );
 
-    reportGrades = grades
-      .flatMap((grade) => {
-        const assessment = assessmentById.get(grade.assessment_id);
-        if (!assessment) return [];
-        const course = courseById.get(assessment.course_id);
-        if (!course) return [];
-        const subjectId = subjectIdByLink.get(course.class_subject_id);
-        const score = asNumber(grade.score);
-        const maxScore = asNumber(assessment.max_score);
-        return [
-          {
-            subjectName: subjectId
-              ? (subjectNameById.get(subjectId) ?? "Subject")
-              : "Subject",
-            assessmentTitle: assessment.title,
-            assessmentType: asAssessmentType(assessment.type),
-            score,
-            maxScore,
-            scoreLabel: formatScore(score, maxScore),
-          },
-        ];
-      })
-      .sort(
-        (a, b) =>
-          a.subjectName.localeCompare(b.subjectName) ||
-          a.assessmentTitle.localeCompare(b.assessmentTitle),
-      );
+    for (const grade of grades) {
+      const assessment = assessmentById.get(grade.assessment_id);
+      if (!assessment) continue;
+      const course = courseById.get(assessment.course_id);
+      if (!course) continue;
+      const score = asNumber(grade.score);
+      const maxScore = asNumber(assessment.max_score);
+      if (score === null || maxScore === null || !(maxScore > 0)) continue;
+      const subjectId = subjectIdByLink.get(course.class_subject_id);
+      scoredRows.push({
+        subjectName: subjectId
+          ? (subjectNameById.get(subjectId) ?? "Subject")
+          : "Subject",
+        score,
+        maxScore,
+      });
+    }
   }
 
-  const aggregate = computeAggregateAverage(reportGrades);
+  const subjects = groupSubjectsByName(scoredRows);
+  const aggregate = computeAggregateAverage(scoredRows);
 
   const attendanceResult = await supabase
     .from("attendance")
@@ -320,7 +313,7 @@ export async function getStudentReportData(
     studentName: profileResult.data.full_name?.trim() || "Student",
     className,
     termName: term.name,
-    grades: reportGrades,
+    subjects,
     totalScore: aggregate.totalScore,
     totalMaxScore: aggregate.totalMaxScore,
     aggregatePercentage: aggregate.aggregatePercentage,
