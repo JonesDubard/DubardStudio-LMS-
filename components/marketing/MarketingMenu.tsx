@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { marketingNav } from "@/components/marketing/nav";
-import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
+import { buttonAccent, buttonSecondary } from "@/lib/ui/styles";
 
 export function MarketingMenu() {
   const [open, setOpen] = useState(false);
@@ -44,7 +44,7 @@ export function MarketingMenu() {
       <button
         ref={buttonRef}
         type="button"
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-ink transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
@@ -55,7 +55,7 @@ export function MarketingMenu() {
       {open ? (
         <div
           id={menuId}
-          className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 py-3 shadow-card"
+          className="absolute inset-x-0 top-full border-b border-slate-200 bg-white px-4 py-3 shadow-card"
         >
           <nav aria-label="Mobile" className="flex flex-col">
             {marketingNav.map((item) =>
@@ -63,7 +63,7 @@ export function MarketingMenu() {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="flex min-h-11 items-center rounded-lg px-2 text-sm text-ink transition-colors duration-150 hover:bg-surface-muted"
+                  className="flex min-h-11 items-center rounded-xl px-2 text-sm text-ink transition-colors duration-150 hover:bg-slate-50"
                 >
                   {item.label}
                 </a>
@@ -71,7 +71,7 @@ export function MarketingMenu() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex min-h-11 items-center rounded-lg px-2 text-sm text-ink transition-colors duration-150 hover:bg-surface-muted"
+                  className="flex min-h-11 items-center rounded-xl px-2 text-sm text-ink transition-colors duration-150 hover:bg-slate-50"
                 >
                   {item.label}
                 </Link>
@@ -82,7 +82,7 @@ export function MarketingMenu() {
             <Link href="/access" className={`${buttonSecondary} w-full`}>
               School Login
             </Link>
-            <Link href="/contact" className={`${buttonPrimary} w-full`}>
+            <Link href="/contact" className={`${buttonAccent} w-full`}>
               Book a Pilot
             </Link>
           </div>

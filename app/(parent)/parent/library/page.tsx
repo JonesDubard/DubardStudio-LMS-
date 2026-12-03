@@ -1,0 +1,120 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download } from "lucide-react";
+import { ChildSwitcher, NoLinkedChildren } from "@/components/parent/ChildSwitcher";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ResourceGrid } from "@/components/student/ResourceGrid";
+import { previewResources } from "@/lib/library/resources";
+import {
+  getParentView,
+  listParentPublishedLessons,
+} from "@/lib/queries/parent";
+import { createClient } from "@/lib/supabase/server";
+import { buttonSecondary, surfaceCard } from "@/lib/ui/styles";
+
+export const metadata: Metadata = {
+  title: "Parent Library",
+};
+
+function formatPublished(value: string | null): string {
+  if (!value) return "Published";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+export default async function ParentLibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ child?: string }>;
+}) {
+  const { child } = await searchParams;
+  const supabase = await createClient();
+  const view = await getParentView(supabase, child);
+  const lessons = view.selected
+    ? await listParentPublishedLessons(supabase, view.selected.id)
+    : [];
+
+  const offlineHref = view.selected
+    ? `/parent/offline?child=${encodeURIComponent(view.selected.id)}`
+    : "/parent/offline";
+
+  return (
+    <>
+      <PageHeader variant="section" eyebrow="Parent" title="Digital Library" />
+      <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-8">
+        {!view.selected ? (
+          <NoLinkedChildren />
+        ) : (
+          <>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <ChildSwitcher
+                linked={view.children}
+                selectedId={view.selected.id}
+                basePath="/parent/library"
+              />
+              <Link href={offlineHref} className={`${buttonSecondary} w-full sm:w-auto`}>
+                <Download size={16} aria-hidden />
+                Offline Library
+              </Link>
+            </div>
+
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-base font-bold tracking-tight text-product-navy">
+                  Child lessons
+                </h2>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  Open a published lesson for {view.selected.name} and save it
+                  offline on this device.
+                </p>
+              </div>
+              {lessons.length === 0 ? (
+                <p className={`${surfaceCard} px-4 py-5 text-sm text-ink-secondary`}>
+                  No published lessons are available for this child yet.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {lessons.map((lesson) => {
+                    const href = `/parent/lessons/${lesson.id}?child=${encodeURIComponent(view.selected!.id)}`;
+                    return (
+                      <li key={lesson.id}>
+                        <Link
+                          href={href}
+                          className={`${surfaceCard} block p-4 transition-colors hover:border-emeraldBrand/40`}
+                        >
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+                            {lesson.className} · {lesson.subjectName}
+                          </p>
+                          <p className="mt-1 font-semibold tracking-tight text-product-navy">
+                            {lesson.title}
+                          </p>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {formatPublished(lesson.publishedAt)}
+                          </p>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="space-y-1">
+              <h2 className="text-base font-semibold tracking-tight text-ink">
+                Daily Study Guides
+              </h2>
+              <p className="text-sm text-ink-secondary">
+                These are the same resources shown in your child&apos;s library.
+                Sample resources are shown until the school library is connected.
+              </p>
+            </section>
+            <ResourceGrid resources={previewResources} />
+          </>
+        )}
+      </main>
+    </>
+  );
+}

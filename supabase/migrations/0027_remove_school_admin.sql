@@ -1,4 +1,4 @@
--- 0021: remove a School Admin, always with an audit row (US-037)
+-- 0027: remove a School Admin, always with an audit row (US-037)
 --   1. remove_school_admin()   sets one School Admin membership of one school to removed,
 --                              with an audit row, or refuses with a clear code.
 --                              The actor is a Platform Admin (US-037), or an active School Admin

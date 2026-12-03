@@ -1,34 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, Inbox } from "lucide-react";
+import { Calendar, ClipboardList, Inbox } from "lucide-react";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import { getTeacherAssessments } from "@/lib/queries/assessments";
 import { getTeacherCourses } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
-import type { AssessmentStatus } from "@/lib/types/assessments";
 
 export const metadata: Metadata = {
   title: "Grading",
 };
 
-function statusLabel(status: AssessmentStatus): string {
-  if (status === "published") return "PUBLISHED";
-  if (status === "archived") return "ARCHIVED";
-  return "DRAFT";
-}
-
-function formatDue(value: string | null): string {
-  if (!value) return "No due date";
+function dueDateCell(value: string | null) {
+  if (!value) return <span className="text-ink-muted">No due date</span>;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  const validDate = !Number.isNaN(date.getTime());
+  const label = validDate
+    ? new Intl.DateTimeFormat("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }).format(date)
+    : value;
+  const overdue = validDate && date.getTime() < Date.now();
+
+  return (
+    <span
+      className={`inline-flex items-center gap-2 ${
+        overdue ? "font-medium text-red-600" : "text-ink-secondary"
+      }`}
+    >
+      <Calendar size={15} strokeWidth={1.75} aria-hidden />
+      {label}
+    </span>
+  );
 }
 
 export default async function TeacherGradingPage() {
@@ -80,16 +88,17 @@ export default async function TeacherGradingPage() {
                 <Link
                   key="title"
                   href={`/teacher/assessments/${assessment.id}/submissions`}
-                  className="font-medium text-ink underline-offset-2 hover:underline"
+                  className="font-semibold text-ink underline-offset-2 hover:underline"
                 >
                   {assessment.title}
                 </Link>,
                 assessment.className,
                 assessment.subjectName,
-                formatDue(assessment.dueDate),
-                <StatusBadge key="status" label={statusLabel(assessment.status)} />,
+                dueDateCell(assessment.dueDate),
+                <TeacherStatusBadge key="status" status={assessment.status} />,
               ],
             }))}
+            rowClassName="border-b border-line-subtle hover:bg-slate-50"
           />
         )}
       </div>

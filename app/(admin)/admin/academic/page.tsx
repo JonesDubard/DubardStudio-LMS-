@@ -133,20 +133,20 @@ export default async function AdminAcademicPage() {
             headerAction={<AddYearButton />}
           >
             <table className="w-full min-w-[28rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-              <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Year</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {years.length === 0 ? (
                   <EmptyRow colSpan={2}>No academic years yet.</EmptyRow>
                 ) : (
                   years.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-4 py-3">{row.name}</td>
-                      <td className="px-4 py-3">{academicYearStatus(row)}</td>
+                    <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                      <td className="px-4 py-4">{row.name}</td>
+                      <td className="px-4 py-4">{academicYearStatus(row)}</td>
                     </tr>
                   ))
                 )}
@@ -171,13 +171,13 @@ export default async function AdminAcademicPage() {
             }
           >
             <table className="w-full min-w-[28rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-              <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Term</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {terms.length === 0 ? (
                   <EmptyRow colSpan={2}>
                     {currentYear
@@ -186,9 +186,9 @@ export default async function AdminAcademicPage() {
                   </EmptyRow>
                 ) : (
                   terms.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-4 py-3">{row.name}</td>
-                      <td className="px-4 py-3">{termStatus(row)}</td>
+                    <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                      <td className="px-4 py-4">{row.name}</td>
+                      <td className="px-4 py-4">{termStatus(row)}</td>
                     </tr>
                   ))
                 )}
@@ -203,20 +203,20 @@ export default async function AdminAcademicPage() {
             headerAction={<AddClassButton />}
           >
             <table className="w-full min-w-[28rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-              <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Class</th>
                   <th className="px-4 py-3">Students</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {classes.length === 0 ? (
                   <EmptyRow colSpan={2}>No classes yet.</EmptyRow>
                 ) : (
                   classes.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-4 py-3">{row.name}</td>
-                      <td className="px-4 py-3">—</td>
+                    <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                      <td className="px-4 py-4">{row.name}</td>
+                      <td className="px-4 py-4">—</td>
                     </tr>
                   ))
                 )}
@@ -231,20 +231,20 @@ export default async function AdminAcademicPage() {
             headerAction={<AddSubjectButton />}
           >
             <table className="w-full min-w-[28rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-              <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Subject</th>
                   <th className="px-4 py-3">Classes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {subjects.length === 0 ? (
                   <EmptyRow colSpan={2}>No subjects yet.</EmptyRow>
                 ) : (
                   subjects.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-4 py-3">{row.name}</td>
-                      <td className="px-4 py-3">
+                    <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                      <td className="px-4 py-4">{row.name}</td>
+                      <td className="px-4 py-4">
                         {classesBySubject.get(row.id)?.join(", ") || "—"}
                       </td>
                     </tr>

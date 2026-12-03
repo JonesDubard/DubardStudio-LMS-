@@ -202,7 +202,7 @@ DO $$ BEGIN PERFORM set_config('request.jwt.claims', json_build_object(
   'sub', 'e1000000-0000-0000-0000-000000000001', 'role', 'authenticated',
   'tenant_id', 'e1000000-0000-0000-0000-000000000000', 'app_roles', json_build_array('school_admin'))::text, true); END $$;
 -- (A1 is the last active admin, so the 0005 guard would refuse changes to A1 first.
---  These use A3's removed membership, so only the new 0021 rule decides.)
+--  These use A3's removed membership, so only the new 0027 rule decides.)
 SELECT rls_test.refused('a School Admin can''t bring back a removed School Admin',
   $q$UPDATE public.memberships SET status = 'active'
      WHERE profile_id = 'e1000000-0000-0000-0000-000000000003' AND role = 'school_admin'$q$,
@@ -237,5 +237,5 @@ SELECT rls_test.refused('a visitor can''t call remove_school_admin',
   'permission denied');
 RESET ROLE;
 
-\echo 'All 0021 tests passed. Rolling back.'
+\echo 'All 0027 tests passed. Rolling back.'
 ROLLBACK;

@@ -1,13 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import {
   addLessonFile,
   addLessonLink,
   createLesson,
+  deleteLessonMaterial,
   updateLesson,
 } from "@/app/teacher/lessons/actions";
 import type { LessonMaterialItem } from "@/lib/queries/lessons";
@@ -74,45 +76,70 @@ function ReadOnlyValue({ label, value }: { label: string; value: string }) {
 function LessonMaterials({
   lessonId,
   materials,
+  file,
+  onFileChange,
+  onUploadFile,
+  uploadingFile,
 }: {
   lessonId: string;
   materials: LessonMaterialItem[];
+  file: File | null;
+  onFileChange: (file: File | null) => void;
+  onUploadFile: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  uploadingFile: boolean;
 }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [linkPending, setLinkPending] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
-  async function onFile(event: FormEvent) {
-    event.preventDefault();
+  useEffect(() => {
+    if (!file && fileInputRef.current) fileInputRef.current.value = "";
+  }, [file]);
+
+  async function onFile() {
     if (!file) {
       setError("Choose a file to attach.");
       return;
     }
     setError(null);
-    setPending(true);
-    const result = await addLessonFile(lessonId, file);
-    setPending(false);
+    const result = await onUploadFile();
     if (!result.ok) {
       setError(result.error);
       return;
     }
-    setFile(null);
     router.refresh();
   }
 
-  async function onLink(event: FormEvent) {
-    event.preventDefault();
+  async function onLink() {
     setError(null);
-    setPending(true);
+    setLinkPending(true);
     const result = await addLessonLink(lessonId, url);
-    setPending(false);
+    setLinkPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setUrl("");
+    router.refresh();
+  }
+
+  async function onRemoveMaterial(materialId: string, materialName: string) {
+    const confirmed = window.confirm(
+      `Remove “${materialName}” from this lesson? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setRemovingId(materialId);
+    const result = await deleteLessonMaterial(materialId);
+    setRemovingId(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
     router.refresh();
   }
 
@@ -123,36 +150,61 @@ function LessonMaterials({
       ) : (
         <ul className="divide-y divide-line border border-line">
           {materials.map((material) => (
-            <li key={material.id} className="px-4 py-3 text-sm font-medium">
-              {material.name}
+            <li
+              key={material.id}
+              className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium"
+            >
+              <span className="min-w-0 break-words">{material.name}</span>
+              <button
+                type="button"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-border disabled:opacity-50"
+                onClick={() => void onRemoveMaterial(material.id, material.name)}
+                disabled={removingId === material.id}
+                aria-label={`Remove ${material.name}`}
+                title="Remove"
+              >
+                <Trash2 size={16} aria-hidden />
+              </button>
             </li>
           ))}
         </ul>
       )}
       {error ? <p className={alertError}>{error}</p> : null}
-      <form onSubmit={(event) => void onFile(event)} className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <input
+          ref={fileInputRef}
           type="file"
-          accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+          accept=".pdf,.docx,.pptx,.jpg,.png"
           className="block min-w-0 flex-1 text-sm"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          onChange={(event) => onFileChange(event.currentTarget.files?.[0] ?? null)}
         />
-        <button type="submit" className={buttonSecondary} disabled={pending}>
-          Add file
+        <button
+          type="button"
+          className={buttonSecondary}
+          disabled={uploadingFile}
+          onClick={() => void onFile()}
+        >
+          {uploadingFile ? "Uploading file..." : "Add file"}
         </button>
-      </form>
-      <form onSubmit={(event) => void onLink(event)} className="flex flex-wrap items-center gap-3">
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <input
           type="url"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://"
           className={`${fieldControl} min-w-0 flex-1`}
+          disabled={linkPending}
         />
-        <button type="submit" className={buttonSecondary} disabled={pending}>
-          Add link
+        <button
+          type="button"
+          className={buttonSecondary}
+          disabled={linkPending || !url.trim()}
+          onClick={() => void onLink()}
+        >
+          {linkPending ? "Adding link..." : "Add link"}
         </button>
-      </form>
+      </div>
     </div>
   );
 }
@@ -162,6 +214,8 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
   const publishRef = useRef(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   const initialCourse =
     props.mode === "create" ? props.courses[0] : props.course;
@@ -181,6 +235,7 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
         : {
             title: props.lesson.title,
             description: props.lesson.description ?? "",
+            is_reusable: props.lesson.is_reusable,
           },
   });
 
@@ -239,10 +294,33 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
     form.setValue("course_id", nextCourse?.id ?? "", { shouldValidate: true });
   }
 
+  async function uploadSelectedFile(): Promise<
+    { ok: true } | { ok: false; error: string }
+  > {
+    if (props.mode !== "edit" || !selectedFile) return { ok: true };
+
+    setUploadingFile(true);
+    try {
+      const result = await addLessonFile(props.lesson.id, selectedFile);
+      if (result.ok) setSelectedFile(null);
+      return result;
+    } finally {
+      setUploadingFile(false);
+    }
+  }
+
   async function onSubmit(values: CreateLessonInput | LessonContentInput) {
     setServerError(null);
     setSaved(false);
     const publish = publishRef.current;
+    if (props.mode === "edit" && selectedFile) {
+      const uploadResult = await uploadSelectedFile();
+      if (!uploadResult.ok) {
+        setServerError(uploadResult.error);
+        return;
+      }
+    }
+
     const result =
       props.mode === "create"
         ? await createLesson(values as CreateLessonInput, publish)
@@ -252,6 +330,11 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
       return;
     }
     if (props.mode === "create") {
+      router.push("/teacher/lessons");
+      router.refresh();
+      return;
+    }
+    if (publish) {
       router.push("/teacher/lessons");
       router.refresh();
       return;
@@ -405,6 +488,32 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
           />
           <FieldError message={descriptionError} />
         </div>
+
+        <div className="mt-5">
+          <label
+            htmlFor="lesson-is-reusable"
+            className="flex cursor-pointer items-center gap-3"
+          >
+            <input
+              id="lesson-is-reusable"
+              type="checkbox"
+              className="peer sr-only"
+              {...form.register("is_reusable")}
+            />
+            <span
+              aria-hidden
+              className="relative h-6 w-11 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand-primary peer-checked:after:translate-x-5 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand-ring peer-focus-visible:ring-offset-2"
+            />
+            <span>
+              <span className="block text-sm font-medium text-ink">
+                Save to my Reusable Library
+              </span>
+              <span className="mt-0.5 block text-xs text-ink-secondary">
+                Keep this lesson available to duplicate into another class.
+              </span>
+            </span>
+          </label>
+        </div>
       </section>
 
       <section className={`${surfaceCard} p-6`}>
@@ -414,7 +523,14 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
             Save the lesson, then add a file or a link.
           </p>
         ) : (
-          <LessonMaterials lessonId={props.lesson.id} materials={props.materials} />
+          <LessonMaterials
+            lessonId={props.lesson.id}
+            materials={props.materials}
+            file={selectedFile}
+            onFileChange={setSelectedFile}
+            onUploadFile={uploadSelectedFile}
+            uploadingFile={uploadingFile}
+          />
         )}
       </section>
 
@@ -422,7 +538,7 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={form.formState.isSubmitting}
+            disabled={form.formState.isSubmitting || uploadingFile}
             onClick={() => {
               publishRef.current = false;
             }}
@@ -433,13 +549,13 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
 
           <button
             type="submit"
-            disabled={form.formState.isSubmitting}
+            disabled={form.formState.isSubmitting || uploadingFile}
             onClick={() => {
               publishRef.current = true;
             }}
             className={buttonPrimary}
           >
-            Publish Lesson
+            {uploadingFile ? "Uploading file..." : "Publish Lesson"}
           </button>
         </div>
       </div>

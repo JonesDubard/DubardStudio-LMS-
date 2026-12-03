@@ -2,10 +2,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { MarketingFooter } from "@/components/marketing/MarketingFooter";
 import { MarketingHeader } from "@/components/marketing/MarketingHeader";
 
-/** Provisioned school defaults from the platform migration. Scoped to this site. */
+/** Dubard Brand DNA defaults for the public marketing site. */
 const marketingBrand = {
-  "--brand-primary": "#1F3A5F",
-  "--brand-secondary": "#F2A900",
+  "--brand-primary": "#002147",
+  "--brand-secondary": "#50C878",
 } as CSSProperties;
 
 export function MarketingShell({ children }: { children: ReactNode }) {

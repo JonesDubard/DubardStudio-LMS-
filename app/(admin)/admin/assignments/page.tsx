@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable } from "@/components/shared/DataTable";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import {
+  asPublishStatus,
+  TeacherStatusBadge,
+} from "@/components/teacher/TeacherStatusBadge";
 import { listSchoolAssessments, listSchoolLessons } from "@/lib/queries/admin-content";
 import { createClient } from "@/lib/supabase/server";
 import { buttonSecondary } from "@/lib/ui/styles";
@@ -30,9 +33,11 @@ export default async function AdminAssignmentsPage() {
 
   return (
     <main className="min-w-0 flex-1">
-      <header className="border-b border-line bg-surface px-4 py-5 md:px-8 md:py-6">
-        <p className="text-xs font-medium text-ink-muted">Content</p>
-        <h1 className="mt-1 break-words text-xl font-semibold tracking-tight md:text-2xl">
+      <header className="border-b border-slate-200 bg-white px-4 py-5 md:px-8 md:py-6">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+          Content
+        </p>
+        <h1 className="mt-1 break-words text-xl font-bold tracking-tight text-product-navy md:text-2xl">
           Lessons and assessments
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
@@ -42,7 +47,7 @@ export default async function AdminAssignmentsPage() {
 
       <div className="space-y-8 p-4 md:p-8">
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold tracking-tight text-ink">Lessons</h2>
+          <h2 className="text-sm font-bold tracking-tight text-product-navy">Lessons</h2>
           <DataTable
             columns={[
               { key: "title", header: "Lesson" },
@@ -54,13 +59,20 @@ export default async function AdminAssignmentsPage() {
             rows={lessons.map((lesson) => ({
               id: lesson.id,
               cells: [
-                <span key="title" className="font-medium">
+                <span key="title" className="font-semibold text-product-navy">
                   {lesson.title}
                 </span>,
                 lesson.className,
                 lesson.subjectName,
-                <StatusBadge key="status" label={lesson.status.toUpperCase()} />,
-                <Link key="view" href={`/admin/assignments/lessons/${lesson.id}`} className={buttonSecondary}>
+                <TeacherStatusBadge
+                  key="status"
+                  status={asPublishStatus(lesson.status)}
+                />,
+                <Link
+                  key="view"
+                  href={`/admin/assignments/lessons/${lesson.id}`}
+                  className={buttonSecondary}
+                >
                   View
                 </Link>,
               ],
@@ -69,7 +81,7 @@ export default async function AdminAssignmentsPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold tracking-tight text-ink">Assessments</h2>
+          <h2 className="text-sm font-bold tracking-tight text-product-navy">Assessments</h2>
           <DataTable
             columns={[
               { key: "title", header: "Assessment" },
@@ -82,13 +94,16 @@ export default async function AdminAssignmentsPage() {
             rows={assessments.map((assessment) => ({
               id: assessment.id,
               cells: [
-                <span key="title" className="font-medium">
+                <span key="title" className="font-semibold text-product-navy">
                   {assessment.title}
                 </span>,
                 assessment.type,
                 assessment.className,
                 formatDue(assessment.dueDate),
-                <StatusBadge key="status" label={assessment.status.toUpperCase()} />,
+                <TeacherStatusBadge
+                  key="status"
+                  status={asPublishStatus(assessment.status)}
+                />,
                 <Link
                   key="view"
                   href={`/admin/assignments/assessments/${assessment.id}`}

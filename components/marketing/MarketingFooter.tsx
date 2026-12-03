@@ -4,7 +4,7 @@ import { Logo } from "@/components/shared/Logo";
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 md:flex-row md:items-start md:justify-between">
         <div className="max-w-sm">
           <Logo />
@@ -19,7 +19,7 @@ export function MarketingFooter() {
               <a
                 key={item.href}
                 href={item.href}
-                className="min-h-11 rounded-md py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-ink md:min-h-0"
+                className="min-h-11 rounded-xl py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-product-navy md:min-h-0"
               >
                 {item.label}
               </a>
@@ -27,7 +27,7 @@ export function MarketingFooter() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="min-h-11 rounded-md py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-ink md:min-h-0"
+                className="min-h-11 rounded-xl py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-product-navy md:min-h-0"
               >
                 {item.label}
               </Link>
@@ -35,13 +35,13 @@ export function MarketingFooter() {
           )}
           <Link
             href="/access"
-            className="min-h-11 rounded-md py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-ink md:min-h-0"
+            className="min-h-11 rounded-xl py-2 text-sm text-ink-secondary transition-colors duration-200 hover:text-product-navy md:min-h-0"
           >
             School Login
           </Link>
         </nav>
       </div>
-      <div className="border-t border-line-subtle">
+      <div className="border-t border-slate-100">
         <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-ink-muted">
           © {new Date().getFullYear()} TerraLearn
         </p>

@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
 import { BookOpen } from "lucide-react";
-import { StatusBadge } from "@/components/shared/StatusBadge";
-import { surfaceCard } from "@/lib/ui/styles";
 
 type FeedCardProps = {
   eyebrow: string;
   title: string;
   meta: string;
   description?: string;
-  badge?: string;
+  badge?: ReactNode;
   showMark?: boolean;
   className?: string;
   children: ReactNode;
@@ -26,26 +24,26 @@ export function FeedCard({
 }: FeedCardProps) {
   return (
     <article
-      className={`${surfaceCard} flex h-full flex-col p-4 hover:border-line-strong hover:shadow-lift ${className}`.trim()}
+      className={`flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 text-ink shadow-card transition-[border-color,box-shadow] duration-200 hover:border-slate-300 hover:shadow-lift ${className}`.trim()}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
             {eyebrow}
           </p>
-          <h3 className="mt-1 break-words text-base font-semibold tracking-tight text-ink">
+          <h3 className="mt-1 break-words text-base font-bold tracking-tight text-product-navy">
             {title}
           </h3>
           <p className="mt-1 text-sm text-ink-secondary">{meta}</p>
         </div>
 
         {showMark ? (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-ink-muted">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
             <BookOpen size={16} strokeWidth={1.75} aria-hidden />
           </div>
         ) : null}
 
-        {badge ? <StatusBadge label={badge} tone="due" /> : null}
+        {badge}
       </div>
 
       {description ? (
