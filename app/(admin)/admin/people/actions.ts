@@ -210,6 +210,70 @@ export async function assignTeacherClass(
   return { ok: true };
 }
 
+
+export async function unassignTeacherClass(
+  teacherId: string,
+  classSubjectId: string,
+): Promise<ActionResult> {
+  const parsed = ids(teacherId, classSubjectId);
+  if ("ok" in parsed) return parsed;
+
+  const session = await requireSchoolAdmin();
+  if (isDenied(session)) return session;
+  const { supabase } = session;
+
+  const deleted = await supabase
+    .from("teacher_assignments")
+    .delete()
+    .eq("teacher_id", parsed.personId)
+    .eq("class_subject_id", parsed.optionId)
+    .select("id");
+  if (deleted.error) return fail(deleted.error.message);
+  if (!deleted.data || deleted.data.length === 0) {
+    return fail("That teacher is not assigned to that class and subject.");
+  }
+
+  revalidatePeople();
+  return { ok: true };
+}
+
+export async function removeStudentClass(
+  studentId: string,
+  classId: string,
+): Promise<ActionResult> {
+  const parsed = ids(studentId, classId);
+  if ("ok" in parsed) return parsed;
+
+  const session = await requireSchoolAdmin();
+  if (isDenied(session)) return session;
+  const { supabase } = session;
+
+  const year = await supabase
+    .from("academic_years")
+    .select("id")
+    .eq("is_current", true)
+    .maybeSingle<{ id: string }>();
+  if (year.error) return fail(year.error.message);
+  if (!year.data) return fail("There is no current academic year.");
+
+  const withdrawn = await supabase
+    .from("enrollments")
+    .update({ status: "withdrawn", ended_at: new Date().toISOString() })
+    .eq("student_id", parsed.personId)
+    .eq("class_id", parsed.optionId)
+    .eq("academic_year_id", year.data.id)
+    .eq("status", "active")
+    .select("id");
+  if (withdrawn.error) return fail(withdrawn.error.message);
+  if (!withdrawn.data || withdrawn.data.length === 0) {
+    return fail("That student is not in that class this year.");
+  }
+
+  revalidatePeople();
+  return { ok: true };
+}
+
+
 export async function removeSchoolAdmin(profileId: string): Promise<ActionResult> {
   const parsed = idSchema.safeParse(profileId);
   if (!parsed.success) return fail("That admin was not found.");
@@ -280,3 +344,4 @@ export async function linkParentChild(
   revalidatePeople();
   return { ok: true };
 }
+
