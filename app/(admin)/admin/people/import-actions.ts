@@ -1,15 +1,28 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import Papa from "papaparse";
 import { z } from "zod";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
+import {
+  existingPeople,
+  reasonText,
+  resendImportedInvite,
+  resendTargets,
+  rowMessage,
+  settleResends,
+  startCsvImport,
+  type CsvRow as JobCsvRow,
+  type ImportPeople,
+} from "@/lib/import/csv-import-job";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const ROW_LIMIT = 100;
+const ROW_LIMIT = 5000;
+const MAX_FILE_BYTES = 900 * 1024;
+const PAGE_SIZE = 50;
 const emailSchema = z.string().trim().email().max(320);
+const idSchema = z.string().uuid();
 
 export type ImportRole = "student" | "teacher";
 
@@ -18,48 +31,42 @@ export type ImportRowResult = {
   email: string;
   ok: boolean;
   message: string;
-  temporaryPassword?: string;
 };
+
+export type CheckPeopleResult =
+  | { ok: false; error: string }
+  | {
+    ok: true;
+    ready: number;
+    rows: ImportRowResult[];
+    notes: ImportRowResult[];
+  };
 
 export type ImportPeopleResult =
   | { ok: false; error: string }
-  | { ok: true; rows: ImportRowResult[] };
+  | { ok: true; jobId: string; queued: number; rows: ImportRowResult[] };
 
 const STUDENT_COLUMNS = ["first_name", "last_name", "email", "class_name"] as const;
 const TEACHER_COLUMNS = [...STUDENT_COLUMNS, "subject_name"] as const;
 
-function fail(error: string): ImportPeopleResult {
+function fail(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }
 
-function temporaryPassword(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  return Array.from(randomBytes(12), (byte) => alphabet[byte % alphabet.length]).join("");
-}
+type AdminSession = { tenantId: string; userId: string; roles: string[] };
 
-function revalidateImported() {
-  revalidatePath("/admin/people/students");
-  revalidatePath("/admin/people/teachers");
-  revalidatePath("/admin/academic/classes");
-  revalidatePath("/teacher/home");
-  revalidatePath("/teacher/grading");
-  revalidatePath("/classes");
-}
-
-async function requireSchoolAdmin(): Promise<
-  { tenantId: string } | { ok: false; error: string }
-> {
+async function requireSchoolAdmin(): Promise<AdminSession | { ok: false; error: string }> {
   const supabase = await createClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) return { ok: false, error: "You need to sign in again." };
+  if (userError || !userData.user) return fail("You need to sign in again.");
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   const accessToken = sessionData.session?.access_token;
-  if (sessionError || !accessToken) return { ok: false, error: "You need to sign in again." };
+  if (sessionError || !accessToken) return fail("You need to sign in again.");
   const claims = readAccessTokenClaims(accessToken);
   if (!claims.tenantId || !claims.app_roles.includes("school_admin")) {
-    return { ok: false, error: "Only a school admin can import people." };
+    return fail("Only a school admin can import people.");
   }
-  return { tenantId: claims.tenantId };
+  return { tenantId: claims.tenantId, userId: userData.user.id, roles: claims.app_roles };
 }
 
 type CsvRow = Record<string, string | undefined>;
@@ -68,17 +75,20 @@ function cell(row: CsvRow, key: string): string {
   return (row[key] ?? "").trim();
 }
 
-export async function importPeopleCsv(
-  role: ImportRole,
-  formData: FormData,
-): Promise<ImportPeopleResult> {
+const peopleOf = (role: ImportRole): ImportPeople => (role === "student" ? "students" : "teachers");
+
+type Checked =
+  | { ok: false; error: string }
+  | { ok: true; session: AdminSession; fileName: string; good: JobCsvRow[]; refused: ImportRowResult[]; notes: ImportRowResult[] };
+
+async function readAndCheck(role: ImportRole, formData: FormData): Promise<Checked> {
   if (role !== "student" && role !== "teacher") return fail("That import is not available.");
   const session = await requireSchoolAdmin();
   if ("ok" in session) return session;
 
   const file = formData.get("file");
   if (!(file instanceof File)) return fail("Choose a CSV file.");
-  if (file.size > 1024 * 1024) return fail("That file is larger than 1 MB.");
+  if (file.size > MAX_FILE_BYTES) return fail("That file is larger than 900 KB. Split it into smaller files.");
   const text = await file.text();
 
   const parsed = Papa.parse<CsvRow>(text, {
@@ -95,28 +105,14 @@ export async function importPeopleCsv(
   const data = parsed.data;
   if (data.length === 0) return fail("The CSV has no rows to import.");
   if (data.length > ROW_LIMIT) {
-    return fail(`Import up to ${ROW_LIMIT} rows at a time.`);
+    return fail(`Import up to ${ROW_LIMIT.toLocaleString("en")} rows at a time.`);
   }
 
-  const admin = createAdminClient();
-  const year = await admin
-    .from("academic_years")
-    .select("id")
-    .eq("tenant_id", session.tenantId)
-    .eq("is_current", true)
-    .maybeSingle<{ id: string }>();
-  if (year.error) return fail(year.error.message);
-  if (!year.data) {
-    return fail("Set a current academic year under Academic before importing.");
-  }
-
+  const supabase = await createClient();
   const [classResult, subjectResult, linkResult] = await Promise.all([
-    admin.from("classes").select("id, name").eq("tenant_id", session.tenantId),
-    admin.from("subjects").select("id, name").eq("tenant_id", session.tenantId),
-    admin
-      .from("class_subjects")
-      .select("id, class_id, subject_id")
-      .eq("tenant_id", session.tenantId),
+    supabase.from("classes").select("id, name"),
+    supabase.from("subjects").select("id, name"),
+    supabase.from("class_subjects").select("id, class_id, subject_id"),
   ]);
   if (classResult.error) return fail(classResult.error.message);
   if (subjectResult.error) return fail(subjectResult.error.message);
@@ -138,119 +134,91 @@ export async function importPeopleCsv(
     linkByPair.set(`${row.class_id}:${row.subject_id}`, String(row.id));
   }
 
+  const emails = data.map((raw) => cell(raw, "email").toLowerCase()).filter((e) => e !== "");
+  let existing: Map<string, "already_member" | "already_invited">;
+  try {
+    existing = await existingPeople(createAdminClient(), session, peopleOf(role), emails);
+  } catch {
+    return fail("The file could not be checked. Try again in a moment.");
+  }
+
   const seen = new Set<string>();
-  const results: ImportRowResult[] = [];
+  const refused: ImportRowResult[] = [];
+  const notes: ImportRowResult[] = [];
+  const good: JobCsvRow[] = [];
 
   for (const [index, raw] of data.entries()) {
-    const rowNumber = index + 2;
+    const rowNumber = index + 2; // row 1 is the header
     const email = cell(raw, "email").toLowerCase();
-    const firstName = cell(raw, "first_name");
-    const lastName = cell(raw, "last_name");
-    const className = cell(raw, "class_name");
-    const subjectName = cell(raw, "subject_name");
-    const fullName = `${firstName} ${lastName}`.trim();
-
-    const rejected = validateRow({
+    const parentEmail = cell(raw, "parent_email").toLowerCase();
+    let problem = validateRow({
       role,
       email,
-      firstName,
-      lastName,
-      className,
-      subjectName,
+      firstName: cell(raw, "first_name"),
+      lastName: cell(raw, "last_name"),
+      className: cell(raw, "class_name"),
+      subjectName: cell(raw, "subject_name"),
       seen,
       classesByName,
       subjectsByName,
       linkByPair,
     });
-    if (typeof rejected === "string") {
-      results.push({ row: rowNumber, email, ok: false, message: rejected });
+    const already = existing.get(email);
+    if (!problem && already) {
+      problem = reasonText(already);
+      if (role === "student" && parentEmail) problem += " To link a parent, use People, then Parents.";
+    }
+    if (problem) {
+      refused.push({ row: rowNumber, email, ok: false, message: problem });
       continue;
     }
     seen.add(email);
-
-    const password = temporaryPassword();
-    const created = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: fullName },
-    });
-    if (created.error || !created.data.user) {
-      const message = created.error?.message.toLowerCase() ?? "";
-      results.push({
-        row: rowNumber,
-        email,
-        ok: false,
-        message: message.includes("already")
-          ? "That email already has an account."
-          : (created.error?.message ?? "The account was not created."),
-      });
-      continue;
-    }
-    const userId = created.data.user.id;
-
-    const profile = await admin.from("profiles").insert({
-      id: userId,
-      tenant_id: session.tenantId,
-      full_name: fullName,
-      email,
-    });
-    if (profile.error) {
-      await admin.auth.admin.deleteUser(userId);
-      results.push({ row: rowNumber, email, ok: false, message: profile.error.message });
-      continue;
-    }
-
-    const membership = await admin.from("memberships").insert({
-      tenant_id: session.tenantId,
-      profile_id: userId,
-      role,
-      status: "active",
-    });
-    if (membership.error) {
-      await admin.auth.admin.deleteUser(userId);
-      results.push({ row: rowNumber, email, ok: false, message: membership.error.message });
-      continue;
-    }
-
-    if (rejected.kind === "student") {
-      const enrollment = await admin.from("enrollments").insert({
-        tenant_id: session.tenantId,
-        student_id: userId,
-        class_id: rejected.classId,
-        academic_year_id: year.data.id,
-        status: "active",
-      });
-      if (enrollment.error) {
-        await admin.auth.admin.deleteUser(userId);
-        results.push({ row: rowNumber, email, ok: false, message: enrollment.error.message });
-        continue;
-      }
-    } else {
-      const assignment = await admin.from("teacher_assignments").insert({
-        tenant_id: session.tenantId,
-        teacher_id: userId,
-        class_subject_id: rejected.classSubjectId,
-        role: "lead",
-      });
-      if (assignment.error) {
-        await admin.auth.admin.deleteUser(userId);
-        results.push({ row: rowNumber, email, ok: false, message: assignment.error.message });
-        continue;
+    if (role === "student" && parentEmail) {
+      if (!emailSchema.safeParse(parentEmail).success) {
+        notes.push({ row: rowNumber, email, ok: true, message: reasonText("invalid_parent_email") });
+      } else if (parentEmail === email) {
+        notes.push({ row: rowNumber, email, ok: true, message: reasonText("parent_email_is_student_email") });
       }
     }
-
-    results.push({
-      row: rowNumber,
+    good.push({
+      first_name: cell(raw, "first_name"),
+      last_name: cell(raw, "last_name"),
       email,
-      ok: true,
-      message: "Created",
-      temporaryPassword: password,
+      class_name: cell(raw, "class_name"),
+      subject_name: cell(raw, "subject_name"),
+      parent_email: parentEmail,
+      line: rowNumber,
     });
   }
 
-  if (results.some((row) => row.ok)) revalidateImported();
-  return { ok: true, rows: results };
+  return { ok: true, session, fileName: file.name, good, refused, notes };
+}
+
+/** Step 1: check the file and show what will happen. Nothing is saved and no one is emailed. */
+export async function checkPeopleCsv(role: ImportRole, formData: FormData): Promise<CheckPeopleResult> {
+  const checked = await readAndCheck(role, formData);
+  if (!checked.ok) return checked;
+  return { ok: true, ready: checked.good.length, rows: checked.refused, notes: checked.notes };
+}
+
+/** Step 2, after the admin confirms: check the same file again, then start the job. */
+export async function importPeopleCsv(role: ImportRole, formData: FormData): Promise<ImportPeopleResult> {
+  const checked = await readAndCheck(role, formData);
+  if (!checked.ok) return checked;
+  if (checked.good.length === 0) return { ok: true, jobId: "", queued: 0, rows: checked.refused };
+
+  const started = await startCsvImport(
+    createAdminClient(),
+    checked.session,
+    peopleOf(role),
+    checked.fileName,
+    checked.good,
+  );
+  if (!started.ok) return fail(started.message);
+
+  revalidatePath("/admin/people/students");
+  revalidatePath("/admin/people/teachers");
+  return { ok: true, jobId: started.jobId, queued: checked.good.length, rows: checked.refused };
 }
 
 function validateRow(input: {
@@ -264,24 +232,162 @@ function validateRow(input: {
   classesByName: Map<string, { id: string }[]>;
   subjectsByName: Map<string, string>;
   linkByPair: Map<string, string>;
-}): string | { kind: "student"; classId: string } | { kind: "teacher"; classId: string; classSubjectId: string } {
+}): string | null {
   if (!input.firstName || !input.lastName) return "First name and last name are required.";
   if (!emailSchema.safeParse(input.email).success) return "Enter a valid email address.";
   if (input.seen.has(input.email)) return "That email is repeated in this file.";
-  if (!input.className) return "Class name is required.";
+
+  if (input.role === "teacher") {
+    if (!input.className && !input.subjectName) return null;
+    if (!input.className || !input.subjectName) return reasonText("class_and_subject_go_together");
+  } else if (!input.className) {
+    return "Class name is required.";
+  }
 
   const matches = input.classesByName.get(input.className.toLowerCase()) ?? [];
   if (matches.length === 0) return `No class is named ${input.className}.`;
   if (matches.length > 1) return `More than one class is named ${input.className}.`;
   const classId = matches[0].id;
 
-  if (input.role === "student") return { kind: "student", classId };
-  if (!input.subjectName) return "Subject name is required.";
+  if (input.role === "student") return null;
   const subjectId = input.subjectsByName.get(input.subjectName.toLowerCase());
   if (!subjectId) return `No subject is named ${input.subjectName}.`;
-  const classSubjectId = input.linkByPair.get(`${classId}:${subjectId}`);
-  if (!classSubjectId) {
+  if (!input.linkByPair.get(`${classId}:${subjectId}`)) {
     return `${input.subjectName} is not linked to ${input.className}.`;
   }
-  return { kind: "teacher", classId, classSubjectId };
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Progress, report, recent imports and resend
+// ---------------------------------------------------------------------------
+
+export type ImportProgress =
+  | { ok: false; error: string }
+  | {
+    ok: true;
+    status: "queued" | "processing" | "completed" | "failed";
+    label: string; // "230 of 500"
+    total: number;
+    done: number;
+    skipped: number;
+    failed: number;
+    problems: {
+      row: number;
+      email: string;
+      status: string;
+      message: string;
+      resend: { invitationId: string; who: "person" | "parent" }[];
+    }[];
+    page: number;
+    hasMore: boolean;
+  };
+
+export async function getImportProgress(jobId: string, page = 0): Promise<ImportProgress> {
+  const id = idSchema.safeParse(jobId);
+  if (!id.success) return fail("That import was not found.");
+  const session = await requireSchoolAdmin();
+  if ("ok" in session) return session;
+
+  const supabase = await createClient();
+  const job = await supabase
+    .from("jobs")
+    .select("status, total_items, done_items, skipped_items, failed_items")
+    .eq("id", id.data)
+    .eq("kind", "csv_import")
+    .maybeSingle<{
+      status: "queued" | "processing" | "completed" | "failed"; total_items: number;
+      done_items: number; skipped_items: number; failed_items: number
+    }>();
+  if (job.error) return fail(job.error.message);
+  if (!job.data) return fail("That import was not found.");
+
+  const p = Math.max(0, Math.floor(page));
+  const items = await supabase
+    .from("job_items")
+    .select("item_no, status, error, payload, result")
+    .eq("job_id", id.data)
+    .or("status.in.(skipped,failed),result->>needs_attention.eq.true")
+    .order("item_no")
+    .range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE); // one extra row tells us if there is a next page
+  if (items.error) return fail(items.error.message);
+
+  const rows = items.data ?? [];
+  const j = job.data;
+  let problems = rows.slice(0, PAGE_SIZE).map((r) => ({
+    row: Number((r.payload as { line?: number })?.line ?? r.item_no),
+    email: String((r.payload as { email?: string })?.email ?? ""),
+    status: String(r.status),
+    message: rowMessage(r),
+    resend: resendTargets(r),
+  }));
+  const ids = [...new Set(problems.flatMap((p) => p.resend.map((t) => t.invitationId)))];
+  if (ids.length > 0) {
+    const inv = await supabase.from("invitations").select("id, status, sent_at").in("id", ids);
+    if (!inv.error) {
+      problems = settleResends(problems, (inv.data ?? []) as { id: string; status: string; sent_at: string | null }[]);
+    }
+  }
+  return {
+    ok: true,
+    status: j.status,
+    label: `${j.done_items + j.skipped_items + j.failed_items} of ${j.total_items}`,
+    total: j.total_items,
+    done: j.done_items,
+    skipped: j.skipped_items,
+    failed: j.failed_items,
+    page: p,
+    hasMore: rows.length > PAGE_SIZE,
+    problems,
+  };
+}
+
+export type RecentImport = {
+  jobId: string;
+  fileName: string;
+  status: "queued" | "processing" | "completed" | "failed";
+  createdAt: string;
+  label: string;
+};
+
+export async function listRecentImports(role: ImportRole): Promise<{ ok: true; imports: RecentImport[] } | { ok: false; error: string }> {
+  if (role !== "student" && role !== "teacher") return fail("That import is not available.");
+  const session = await requireSchoolAdmin();
+  if ("ok" in session) return session;
+  const supabase = await createClient();
+  const res = await supabase
+    .from("jobs")
+    .select("id, status, details, created_at, total_items, done_items, skipped_items, failed_items")
+    .eq("kind", "csv_import")
+    .eq("details->>people", peopleOf(role))
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (res.error) return fail(res.error.message);
+  return {
+    ok: true,
+    imports: (res.data ?? []).map((j) => ({
+      jobId: String(j.id),
+      fileName: String((j.details as { file_name?: string } | null)?.file_name || "CSV file"),
+      status: j.status as RecentImport["status"],
+      createdAt: String(j.created_at),
+      label: `${Number(j.done_items) + Number(j.skipped_items) + Number(j.failed_items)} of ${Number(j.total_items)}`,
+    })),
+  };
+}
+
+export async function resendImportInvite(invitationId: string): Promise<{ ok: true; notice: string } | { ok: false; error: string }> {
+  if (!idSchema.safeParse(invitationId).success) return fail("That invite is no longer open.");
+  const session = await requireSchoolAdmin();
+  if ("ok" in session) return session;
+  const admin = createAdminClient();
+  const result = await resendImportedInvite(session, invitationId, { db: admin, read: admin });
+  if (!result.ok) {
+    return fail(result.code === "no_open_invite"
+      ? "That invite is no longer open. The person may have accepted it already."
+      : result.code === "not_school_admin"
+        ? "Only an active School Admin of this school can resend invites."
+        : "The invite was not sent. Try again in a moment.");
+  }
+  if (!result.sent) return fail("The email did not go out. Try again in a moment.");
+  return { ok: true, notice: "Sent again. The old link no longer works." };
 }
