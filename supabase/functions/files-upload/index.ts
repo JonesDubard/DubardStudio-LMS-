@@ -1,7 +1,7 @@
 // POST /functions/v1/files-upload
 //
 //   Authorization: Bearer <the user's access token>
-//   x-upload-type: logos | materials | submissions
+//   x-upload-type: logos | materials | submissions | avatars
 //   x-file-name:   the file name, percent-encoded (encodeURIComponent)
 //   body:          the raw file bytes
 //
