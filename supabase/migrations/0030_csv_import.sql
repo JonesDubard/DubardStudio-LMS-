@@ -22,6 +22,9 @@
 -- mark_invitation_sent(). On a retry after a crash, an invite that was saved but never
 -- emailed gets a new link (the old one never left the server) and is sent then.
 --
+-- Error codes at the start of messages: not_school_admin, invalid_people, invalid_rows,
+-- too_many_items, job_not_found. Row outcomes (in job_items.error): see import_csv_row().
+--
 -- Needs 0008, 0016 (accept_invitation), 0029. Safe to re-run.
 -- CSV columns (Tiky's import screen): first_name + last_name become name, class_name becomes
 -- class, subject_name becomes subject (lib/import/csv-import-job.ts does the mapping).
@@ -103,6 +106,47 @@ GRANT ALL ON TABLE public.pending_parent_links TO service_role;
 GRANT SELECT (class_id, academic_year_id, class_subject_id) ON TABLE public.invitations TO authenticated;
 
 -- ---------------------------------------------------------------------------
+-- 2b. Two shared rules (used by the check before an import, the start, and each row),
+--     so the preview and the worker can never disagree.
+-- ---------------------------------------------------------------------------
+-- An active School Admin of this school, with an active profile.
+CREATE OR REPLACE FUNCTION public.csv_import_is_admin(p_tenant_id uuid, p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT p_user_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.memberships m
+    JOIN public.profiles p ON p.id = m.profile_id AND p.tenant_id = m.tenant_id
+    WHERE m.profile_id = p_user_id AND m.tenant_id = p_tenant_id
+      AND m.role = 'school_admin' AND m.status = 'active' AND p.status = 'active');
+$$;
+
+-- Why this email gets no new invite for this role: already_member (in the school with this
+-- role and not removed: the same rule as upsert_invitation, 0018), already_invited (an open
+-- invite), or NULL (go ahead).
+CREATE OR REPLACE FUNCTION public.csv_import_existing_reason(p_tenant_id uuid, p_email text, p_role public.user_role)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM public.profiles p JOIN public.memberships m ON m.profile_id = p.id
+                 WHERE p.tenant_id = p_tenant_id AND lower(p.email) = lower(btrim(p_email))
+                   AND m.role = p_role AND m.status <> 'removed') THEN 'already_member'
+    WHEN EXISTS (SELECT 1 FROM public.invitations i
+                 WHERE i.tenant_id = p_tenant_id AND lower(i.email) = lower(btrim(p_email))
+                   AND i.role = p_role AND i.status = 'pending') THEN 'already_invited'
+  END;
+$$;
+REVOKE ALL ON FUNCTION public.csv_import_is_admin(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.csv_import_existing_reason(uuid, text, public.user_role) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.csv_import_is_admin(uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.csv_import_existing_reason(uuid, text, public.user_role) TO service_role;
+
+-- ---------------------------------------------------------------------------
 -- 3. Start an import
 -- ---------------------------------------------------------------------------
 -- p_people: 'teachers' or 'students'. p_rows: JSON array of
@@ -122,12 +166,7 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  IF p_created_by IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.memberships m
-    JOIN public.profiles p ON p.id = m.profile_id AND p.tenant_id = m.tenant_id
-    WHERE m.profile_id = p_created_by AND m.tenant_id = p_tenant_id
-      AND m.role = 'school_admin' AND m.status = 'active' AND p.status = 'active'
-  ) THEN
+  IF NOT public.csv_import_is_admin(p_tenant_id, p_created_by) THEN
     RAISE EXCEPTION 'not_school_admin: only an active School Admin of this school can import'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -203,6 +242,7 @@ DECLARE
   v_pinv     public.invitations%ROWTYPE;
   v_link     public.pending_parent_links%ROWTYPE;
   v_psend    boolean := false;
+  v_existing text;
   v_created  boolean := false;
 BEGIN
   SELECT * INTO v_job FROM public.jobs j WHERE j.id = p_job_id AND j.kind = 'csv_import';
@@ -230,11 +270,7 @@ BEGIN
   IF v_status IN ('suspended', 'cancelled') THEN
     RETURN jsonb_build_object('outcome', 'failed', 'reason', 'school_' || v_status::text);
   END IF;
-  IF v_job.created_by IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.memberships m
-    WHERE m.profile_id = v_job.created_by AND m.tenant_id = v_job.tenant_id
-      AND m.role = 'school_admin' AND m.status = 'active'
-  ) THEN
+  IF NOT public.csv_import_is_admin(v_job.tenant_id, v_job.created_by) THEN
     RETURN jsonb_build_object('outcome', 'failed', 'reason', 'not_school_admin');
   END IF;
 
@@ -295,19 +331,10 @@ BEGIN
       v_send := true;
     END IF;
   ELSE
-    IF EXISTS (
-      SELECT 1 FROM public.profiles p JOIN public.memberships m ON m.profile_id = p.id
-      WHERE p.tenant_id = v_job.tenant_id AND lower(p.email) = v_email AND m.role = v_role
-        AND m.status <> 'removed' -- same rule as upsert_invitation (0018): a removed person can be invited again
-    ) THEN
-      RETURN jsonb_build_object('outcome', 'skipped', 'reason', 'already_member');
-    END IF;
-    IF EXISTS (
-      SELECT 1 FROM public.invitations i
-      WHERE i.tenant_id = v_job.tenant_id AND lower(i.email) = v_email AND i.role = v_role
-        AND i.status = 'pending'
-    ) THEN
-      RETURN jsonb_build_object('outcome', 'skipped', 'reason', 'already_invited');
+    -- The same rule as the check before the import (csv_import_existing).
+    v_existing := public.csv_import_existing_reason(v_job.tenant_id, v_email, v_role);
+    IF v_existing IS NOT NULL THEN
+      RETURN jsonb_build_object('outcome', 'skipped', 'reason', v_existing);
     END IF;
 
     INSERT INTO public.invitations (tenant_id, email, role, invited_by, job_id, token_hash,
@@ -351,7 +378,10 @@ BEGIN
         VALUES (v_job.tenant_id, v_inv.id, v_pid, p_job_id);
         v_parent := jsonb_build_object('outcome', 'existing');
       ELSE
-       INSERT INTO public.invitations (tenant_id, email, role, invited_by, job_id, token_hash)
+        -- An open parent invite (from an earlier row of this file, or from before)?
+        -- If not, make one. The unique "one open invite per email and role" index makes
+        -- two rows racing for the same parent end up on the same invite.
+        INSERT INTO public.invitations (tenant_id, email, role, invited_by, job_id, token_hash)
         VALUES (v_job.tenant_id, v_pemail, 'parent', v_job.created_by, p_job_id, p_parent_token_hash)
         ON CONFLICT (tenant_id, lower(email), role) WHERE status = 'pending' AND email IS NOT NULL
         DO NOTHING
@@ -383,37 +413,40 @@ GRANT EXECUTE ON FUNCTION public.start_csv_import(uuid, uuid, text, text, jsonb)
 GRANT EXECUTE ON FUNCTION public.import_csv_row(uuid, integer, text, text) TO service_role;
 
 -- For the check before an import starts (US-032a): which emails in the file are already in
--- the school with this role, or already have an open invite. Same rules as import_csv_row.
+-- the school with this role, or already have an open invite (the same rule as each row uses).
+-- The caller must be an active School Admin of the school, like start_csv_import.
 -- Returns one JSON object {email: "already_member" | "already_invited"}, so a 5,000-row
 -- file is answered in one call and is not cut by the API's 100-row maximum.
-CREATE OR REPLACE FUNCTION public.csv_import_existing(p_tenant_id uuid, p_people text, p_emails text[])
+DROP FUNCTION IF EXISTS public.csv_import_existing(uuid, text, text[]);
+CREATE OR REPLACE FUNCTION public.csv_import_existing(p_tenant_id uuid, p_caller uuid, p_people text, p_emails text[])
 RETURNS jsonb
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SET search_path = ''
 AS $$
-  WITH e AS (
-    SELECT DISTINCT lower(btrim(x)) AS email FROM unnest(coalesce(p_emails, '{}'::text[])) x
-  ), r AS (
-    SELECT (CASE p_people WHEN 'teachers' THEN 'teacher' ELSE 'student' END)::public.user_role AS role
-  )
-  SELECT coalesce(jsonb_object_agg(f.email, f.reason), '{}'::jsonb)
+DECLARE
+  v_role public.user_role;
+  v_out jsonb;
+BEGIN
+  IF NOT public.csv_import_is_admin(p_tenant_id, p_caller) THEN
+    RAISE EXCEPTION 'not_school_admin: only an active School Admin of this school can import'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_people IS NULL OR p_people NOT IN ('teachers', 'students') THEN
+    RAISE EXCEPTION 'invalid_people: %', p_people USING ERRCODE = 'check_violation';
+  END IF;
+  v_role := (CASE p_people WHEN 'teachers' THEN 'teacher' ELSE 'student' END)::public.user_role;
+  SELECT coalesce(jsonb_object_agg(f.email, f.reason), '{}'::jsonb) INTO v_out
   FROM (
-    SELECT e.email,
-      CASE
-        WHEN EXISTS (SELECT 1 FROM public.profiles p JOIN public.memberships m ON m.profile_id = p.id, r
-                     WHERE p.tenant_id = p_tenant_id AND lower(p.email) = e.email
-                       AND m.role = r.role AND m.status <> 'removed') THEN 'already_member'
-        WHEN EXISTS (SELECT 1 FROM public.invitations i, r
-                     WHERE i.tenant_id = p_tenant_id AND lower(i.email) = e.email
-                       AND i.role = r.role AND i.status = 'pending') THEN 'already_invited'
-      END AS reason
-    FROM e
+    SELECT e.email, public.csv_import_existing_reason(p_tenant_id, e.email, v_role) AS reason
+    FROM (SELECT DISTINCT lower(btrim(x)) AS email FROM unnest(coalesce(p_emails, '{}'::text[])) x) e
   ) f
   WHERE f.reason IS NOT NULL;
+  RETURN v_out;
+END;
 $$;
-REVOKE ALL ON FUNCTION public.csv_import_existing(uuid, text, text[]) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.csv_import_existing(uuid, text, text[]) TO service_role;
+REVOKE ALL ON FUNCTION public.csv_import_existing(uuid, uuid, text, text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.csv_import_existing(uuid, uuid, text, text[]) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 5. On accept: put the student in the class, assign the teacher, make the parent links

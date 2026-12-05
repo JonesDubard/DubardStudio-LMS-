@@ -33,7 +33,6 @@ export async function startCsvImport(
     if (rows.length === 0) return { ok: false, code: "invalid_rows", message: "The file has no rows to import." };
     if (rows.length > 5000) return { ok: false, code: "too_many_items", message: "Import at most 5,000 rows at a time." };
 
-
     const clean = rows.map((r) => toJobRow(people, r));
 
     const { data, error } = await db.rpc("start_csv_import", {
@@ -66,7 +65,6 @@ export function startErrorText(code: string): string {
             return "The import could not start. Try again in a moment.";
     }
 }
-
 
 export async function existingPeople(
     db: Rpc,
@@ -127,6 +125,7 @@ export function reasonText(code: string | null | undefined): string {
     return REASONS[code] ?? code;
 }
 
+
 export interface ReportItem {
     status: string;
     error: string | null;
@@ -142,7 +141,6 @@ type ItemResult = {
 };
 
 const NOT_SENT = /^email not sent/;
-
 
 export function rowMessage(item: ReportItem): string {
     if (item.status !== "done") return reasonText(item.error);
@@ -161,7 +159,6 @@ export function rowMessage(item: ReportItem): string {
     }
     return parts.join(" ");
 }
-
 
 export function resendTargets(item: ReportItem): { invitationId: string; who: "person" | "parent" }[] {
     if (item.status !== "done") return [];
@@ -198,9 +195,8 @@ export function settleResends<T extends { message: string; resend: { invitationI
     });
 }
 
-
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Reader = { from: (table: any) => any };
-
 
 export async function resendImportedInvite(
     caller: Caller,
@@ -209,6 +205,7 @@ export async function resendImportedInvite(
 ): Promise<InviteResult> {
     const refuse = (code: string): InviteResult => ({ ok: false, code, message: code });
     if (!caller.roles.includes("school_admin")) return refuse("not_school_admin");
+
 
     const { data: me } = await deps.read
         .from("memberships")
