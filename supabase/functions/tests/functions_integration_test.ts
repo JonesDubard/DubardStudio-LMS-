@@ -9,7 +9,7 @@
  *   TEACHER_B_EMAIL, TEACHER_B_PASSWORD   a teacher in a different school
  *                                         (enables the cross-school download test)
  *   STUDENT_A_EMAIL, STUDENT_A_PASSWORD   a student in school A
- *                                         (enables the submissions tests, 0009)
+ *                                         (enables the submissions (0009) and profile photo (US-005) tests)
  *
  * Run:  node --test supabase/functions/tests/functions_integration_test.ts
  * Deno skips this file (see supabase/functions/deno.json).
@@ -29,6 +29,9 @@ const skipS = skip || (env.STUDENT_A_EMAIL && env.STUDENT_A_PASSWORD ? false : "
 
 const PDF = Uint8Array.from([...new TextEncoder().encode("%PDF-1.7\n"), ...new Array(64).fill(0)]);
 const EXE = Uint8Array.from([0x4d, 0x5a, 0x90, 0, 3, 0, ...new Array(64).fill(0)]);
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(64).fill(0)]);
+// the user id of a token (its "sub" claim)
+const subOf = (jwt: string): string => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString()).sub;
 
 async function login(email: string, password: string): Promise<string> {
   const { createClient } = await import("@supabase/supabase-js");
@@ -152,4 +155,73 @@ test("a student's submission lands in their own folder and the link opens", { sk
 test("a student cannot upload lesson materials", { skip: skipS }, async () => {
   const res = await upload(await studentA(), "notes.pdf", PDF, "materials");
   assert.equal(res.status, 403);
+});
+
+// US-005.3: profile photos. {school}/avatars/{user id}/{file id}-{name}, images only, 2 MB at most.
+
+function patchProfile(token: string, userId: string, values: Record<string, unknown>) {
+  return fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY!,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify(values),
+  });
+}
+
+test("a student's profile photo: own avatars folder, the profile accepts it, the link opens", { skip: skipS }, async () => {
+  const t = await studentA();
+  const userId = subOf(t);
+  const res = await upload(t, "me.png", PNG, "avatars");
+  assert.equal(res.status, 201);
+  const { file } = await res.json() as { file: { id: string; storage_path: string } };
+  const school = env.SCHOOL_A_ID!.toLowerCase();
+  assert.match(file.storage_path, new RegExp(`^${school}/avatars/${userId}/${file.id}-me\\.png$`));
+
+  const set = await patchProfile(t, userId, { photo_file_id: file.id });
+  assert.equal(set.status, 200);
+  assert.equal((await set.json() as unknown[]).length, 1);
+
+  const link = await sign(t, file.id);
+  assert.equal(link.status, 200);
+  const { url } = await link.json() as { url: string };
+  assert.equal((await fetch(localUrl(url))).status, 200);
+});
+
+test("a teacher can open a student's photo; another school cannot", { skip: skipS || skipB }, async () => {
+  const s = await studentA();
+  const { file } = await (await upload(s, "me2.png", PNG, "avatars")).json() as { file: { id: string } };
+  assert.equal((await sign(await teacherA(), file.id)).status, 200);
+  assert.equal((await sign(await teacherB(), file.id)).status, 404);
+});
+
+test("a profile can't be pointed at someone else's photo, or at a non-image", { skip: skipS }, async () => {
+  const s = await studentA();
+  const userId = subOf(s);
+  const t = await teacherA();
+  const mat = await (await upload(t, "notes.pdf", PDF, "materials")).json() as { file: { id: string } };
+  const res = await patchProfile(s, userId, { photo_file_id: mat.file.id });
+  assert.ok(res.status >= 400, `expected a refusal, got ${res.status}`);
+});
+
+test("a student can't change another person's profile, or their own status", { skip: skipS }, async () => {
+  const s = await studentA();
+  const teacherId = subOf(await teacherA());
+  const other = await patchProfile(s, teacherId, { full_name: "Hacked" });
+  assert.equal((await other.json() as unknown[]).length, 0); // row-level security hides the row: 0 rows changed
+  const own = await patchProfile(s, subOf(s), { status: "inactive" });
+  assert.ok([401, 403].includes(own.status), `expected permission denied, got ${own.status}`);
+});
+
+test("an avatar over 2 MB or a PDF as an avatar is refused", { skip: skipS }, async () => {
+  const s = await studentA();
+  const big = new Uint8Array(2 * 1024 * 1024 + 1);
+  big.set(PNG);
+  const tooBig = await upload(s, "big.png", big, "avatars");
+  assert.equal(tooBig.status, 413);
+  assert.match((await tooBig.json() as { error: { message: string } }).error.message, /2 MB/);
+  assert.equal((await upload(s, "me.pdf", PDF, "avatars")).status, 415);
 });
