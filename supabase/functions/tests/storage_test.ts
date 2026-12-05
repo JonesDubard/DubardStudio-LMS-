@@ -14,6 +14,7 @@ import {
   checkFile,
   getDownloadUrl,
   MAX_LINK_SECONDS,
+  maxBytesFor,
   pathBelongsToTenant,
   readBodyCapped,
   sniffFileType,
@@ -117,7 +118,7 @@ function fakeClient(
           // 0009: in submissions/ the folder must be the caller's own user id
           // (no userId on the fake means every submissions upload is refused)
           const [, type, folder] = path.split("/");
-          if (type === "submissions" && folder !== opts.userId) return denied();
+          if ((type === "submissions" || type === "avatars") && folder !== opts.userId) return denied();
           objects.set(path, { contentType: options.contentType, size: body.length });
           return Promise.resolve({ data: { path }, error: null });
         },
@@ -173,8 +174,8 @@ test("path is {tenant_id}/{type}/{id}/{file} with no leading slash", () => {
   );
 });
 
-test("path accepts the three upload types and nothing else", () => {
-  for (const t of ["logos", "materials", "submissions"] as const) {
+test("path accepts the four upload types and nothing else", () => {
+  for (const t of ["logos", "materials", "submissions", "avatars"] as const) {
     assert.ok(buildStoragePath(SCHOOL_A, t, FILE_ID, "a.png").includes(`/${t}/`));
   }
   assert.throws(() => buildStoragePath(SCHOOL_A, "../x" as never, FILE_ID, "a.png"));
@@ -373,6 +374,81 @@ test("submissions: a student can open their own submission link", async () => {
   });
   const d = await getDownloadUrl(f.client, { tenantId: SCHOOL_A, storagePath: up.storagePath });
   assert.equal(f.open(d.url), 200);
+});
+
+// --------------------------------------------------------------------------
+// Avatars (US-005.3): profile photos, one folder per user
+// --------------------------------------------------------------------------
+
+test("avatars: the user's own id is the folder, the file id starts the name", async () => {
+  const f = fakeClient(SCHOOL_A, { userId: STUDENT });
+  const r = await uploadFile(f.client, {
+    tenantId: SCHOOL_A, type: "avatars", file: PNG, fileName: "me.png", userId: STUDENT,
+  });
+  assert.equal(r.storagePath, `${SCHOOL_A}/avatars/${STUDENT}/${r.fileId}-me.png`);
+  assert.notEqual(r.fileId, STUDENT);
+  assert.equal(f.rows[0].mime_type, "image/png");
+  assert.equal(f.rows[0].original_name, "me.png");
+  assert.ok(pathBelongsToTenant(r.storagePath, SCHOOL_A)); // so it can be signed
+});
+
+test("avatars: only images (a PDF or a Word file is refused)", async () => {
+  const f = fakeClient(SCHOOL_A, { userId: STUDENT });
+  for (const [file, name] of [[PDF, "me.pdf"], [DOCX, "me.docx"], [EXE, "me.png"]] as const) {
+    await rejects(
+      uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file, fileName: name, userId: STUDENT }),
+      "unsupported_type",
+    );
+  }
+  assert.equal(f.objects.size, 0);
+  await assert.rejects(
+    uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file: PDF, fileName: "me.pdf", userId: STUDENT }),
+    (e: unknown) => e instanceof StorageError && /JPEG, PNG, WebP/.test(e.message) && !/PDF,/.test(e.message),
+  );
+});
+
+test("avatars: at most 2 MB, with sizes in the message", async () => {
+  const f = fakeClient(SCHOOL_A, { userId: STUDENT });
+  assert.equal(maxBytesFor("avatars"), 2 * 1024 * 1024);
+  assert.equal(maxBytesFor("materials"), BUCKETS["tenant-files"].maxBytes);
+  const exact = new Uint8Array(2 * 1024 * 1024);
+  exact.set(PNG);
+  await uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file: exact, fileName: "ok.png", userId: STUDENT });
+  const big = new Uint8Array(2 * 1024 * 1024 + 1);
+  big.set(PNG);
+  await assert.rejects(
+    uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file: big, fileName: "big.png", userId: STUDENT }),
+    (e: unknown) => e instanceof StorageError && e.code === "file_too_large" && e.status === 413 && /2 MB/.test(e.message),
+  );
+  // the same size is fine as lesson material (10 MB limit)
+  await uploadFile(f.client, { tenantId: SCHOOL_A, type: "logos", file: big, fileName: "big.png" });
+});
+
+test("avatars: another user's folder is refused and nothing is recorded", async () => {
+  const f = fakeClient(SCHOOL_A, { userId: STUDENT });
+  await rejects(
+    uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file: PNG, fileName: "me.png", userId: OTHER_STUDENT }),
+    "wrong_school",
+  );
+  assert.equal(f.objects.size, 0);
+  assert.equal(f.rows.length, 0);
+});
+
+test("avatars: no user id is refused before anything reaches storage", async () => {
+  const f = fakeClient(SCHOOL_A, { userId: STUDENT });
+  await rejects(
+    uploadFile(f.client, { tenantId: SCHOOL_A, type: "avatars", file: PNG, fileName: "me.png" }),
+    "invalid_input",
+  );
+  assert.equal(f.objects.size, 0);
+});
+
+test("avatars: every signed-in role may upload one, an unknown role may not", () => {
+  for (const role of ["school_admin", "teacher", "student", "parent"]) {
+    assert.doesNotThrow(() => assertMayUpload("avatars", [role]));
+  }
+  assert.throws(() => assertMayUpload("avatars", ["visitor"]), (e: unknown) => e instanceof StorageError && e.code === "not_allowed");
+  assert.throws(() => assertMayUpload("avatars", []), (e: unknown) => e instanceof StorageError && e.code === "not_allowed");
 });
 
 // --------------------------------------------------------------------------
