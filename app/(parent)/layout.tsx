@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { OfflineIndicator } from "@/components/shared/OfflineIndicator";
+import { ServiceWorkerRegister } from "@/components/shared/ServiceWorkerRegister";
 import { ParentNav } from "@/components/parent/ParentNav";
 import { readShellBrand } from "@/lib/branding/shell";
 
@@ -18,6 +19,7 @@ export default async function ParentLayout({
           logoUrl={brand.logoUrl}
         />
       </Suspense>
+      <ServiceWorkerRegister />
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
         <OfflineIndicator />
         {children}

@@ -97,16 +97,16 @@ export function SubjectsPanel({
         </button>
         <AddSubjectButton label="Add subject" />
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
-        <table className="w-full min-w-[36rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-          <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-card">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-4 py-3">Subject</th>
               <th className="px-4 py-3">Classes</th>
               <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {subjects.length === 0 ? (
               <tr>
                 <td className="px-4 py-6 text-sm text-ink-secondary" colSpan={3}>
@@ -115,9 +115,9 @@ export function SubjectsPanel({
               </tr>
             ) : (
               subjects.map((row) => (
-                <tr key={row.id}>
-                  <td className="px-4 py-3">{row.name}</td>
-                  <td className="px-4 py-3">
+                <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                  <td className="px-4 py-4">{row.name}</td>
+                  <td className="px-4 py-4">
                     {row.links.length === 0 ? (
                       "—"
                     ) : (
@@ -147,7 +147,7 @@ export function SubjectsPanel({
                       </ul>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-4">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"

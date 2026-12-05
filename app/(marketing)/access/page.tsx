@@ -18,8 +18,10 @@ export default async function SchoolAccessPage() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-16 md:py-24">
-      <p className="text-sm font-medium text-brand-primary">School login</p>
-      <h1 className="mt-3 text-balance text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+        School login
+      </p>
+      <h1 className="mt-3 text-balance text-3xl font-bold tracking-tight text-product-navy md:text-4xl">
         Use your school&apos;s own address.
       </h1>
       <p className="mt-5 text-base leading-7 text-ink-secondary">

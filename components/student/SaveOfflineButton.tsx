@@ -15,9 +15,12 @@ type OfflineMaterial = {
   downloadable: boolean;
 };
 
+export type OfflineAllowedRole = "student" | "parent";
+
 type SaveOfflineButtonProps = {
   tenantId: string;
-  studentId: string;
+  userId: string;
+  allowedRole: OfflineAllowedRole;
   lesson: {
     id: string;
     title: string;
@@ -28,7 +31,8 @@ type SaveOfflineButtonProps = {
 
 export function SaveOfflineButton({
   tenantId,
-  studentId,
+  userId,
+  allowedRole,
   lesson,
 }: SaveOfflineButtonProps) {
   const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
@@ -42,7 +46,7 @@ export function SaveOfflineButton({
     let active = true;
 
     offlineDb.saved_lessons
-      .get([tenantId, studentId, lesson.id])
+      .get([tenantId, userId, lesson.id])
       .then((savedLesson) => {
         if (active && savedLesson) {
           setStatus("saved");
@@ -66,7 +70,7 @@ export function SaveOfflineButton({
     return () => {
       active = false;
     };
-  }, [lesson.id, pdfCount, studentId, tenantId]);
+  }, [lesson.id, pdfCount, tenantId, userId]);
 
   async function saveOffline() {
     setError(null);
@@ -86,13 +90,15 @@ export function SaveOfflineButton({
         : null;
       if (
         !session ||
-        session.user.id !== studentId ||
+        session.user.id !== userId ||
         claims?.tenantId !== tenantId ||
-        !claims.app_roles.includes("student")
+        !claims.app_roles.includes(allowedRole)
       ) {
-        throw new Error("Your student session changed. Refresh and try again.");
+        throw new Error(
+          `Your ${allowedRole} session changed. Refresh and try again.`,
+        );
       }
-      const currentStudentId = session.user.id;
+      const currentUserId = session.user.id;
       const currentTenantId = claims.tenantId;
 
       const pdfMaterials = lesson.materials.filter(
@@ -102,7 +108,7 @@ export function SaveOfflineButton({
       await offlineDb.saved_lessons.put({
         id: lesson.id,
         tenantId: currentTenantId,
-        studentId: currentStudentId,
+        userId: currentUserId,
         title: lesson.title,
         description: lesson.description,
         htmlContent: description,
@@ -188,7 +194,7 @@ export function SaveOfflineButton({
       const failedPdfCount = pdfMaterials.length - cachedPdfUrls.length;
       try {
         await offlineDb.saved_lessons.update(
-          [currentTenantId, currentStudentId, lesson.id],
+          [currentTenantId, currentUserId, lesson.id],
           { pdfUrls: cachedPdfUrls },
         );
       } catch (cause) {

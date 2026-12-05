@@ -4,7 +4,7 @@ type LogoProps = {
 };
 
 export function Logo({ className = "", tone = "default" }: LogoProps) {
-  const mark = tone === "inverse" ? "#FFFFFF" : "#172B4D";
+  const mark = tone === "inverse" ? "#FFFFFF" : "#002147";
   const text = tone === "inverse" ? "text-white" : "text-ink";
 
   return (

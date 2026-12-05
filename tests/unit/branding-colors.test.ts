@@ -26,10 +26,14 @@ describe("branding colors", () => {
   });
 
   it("falls back and refuses to inject arbitrary CSS", () => {
-    expect(brandColorOrDefault(null, DEFAULT_BRAND_PRIMARY)).toBe("#333333");
-    expect(brandColorOrDefault("red; }", DEFAULT_BRAND_SECONDARY)).toBe("#666666");
+    expect(brandColorOrDefault(null, DEFAULT_BRAND_PRIMARY)).toBe(
+      DEFAULT_BRAND_PRIMARY,
+    );
+    expect(brandColorOrDefault("red; }", DEFAULT_BRAND_SECONDARY)).toBe(
+      DEFAULT_BRAND_SECONDARY,
+    );
     expect(brandStyleText("not-a-color", "#F59E0B")).toBe(
-      ":root { --brand-primary: #333333; --brand-secondary: #F59E0B; }",
+      `:root { --brand-primary: ${DEFAULT_BRAND_PRIMARY}; --brand-secondary: #F59E0B; }`,
     );
   });
 });

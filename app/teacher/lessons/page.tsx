@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { LessonRowActions } from "@/components/teacher/LessonRowActions";
+import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import {
   getSignedInTeacherId,
   getTeacherCourses,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
-import type { LessonStatus, TeacherCourse } from "@/lib/types/lessons";
+import type { TeacherCourse } from "@/lib/types/lessons";
 
 export const metadata: Metadata = {
   title: "My Lessons",
@@ -26,12 +27,6 @@ type LessonsPageProps = {
 function first(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
-}
-
-function statusLabel(status: LessonStatus): string {
-  if (status === "published") return "PUBLISHED";
-  if (status === "archived") return "ARCHIVED";
-  return "DRAFT";
 }
 
 function formatUpdated(value: string): string {
@@ -238,6 +233,7 @@ export default async function TeacherLessonsPage({
                   { key: "course", header: "Course" },
                   { key: "updated", header: "Updated" },
                   { key: "status", header: "Status" },
+                  { key: "actions", header: "Actions" },
                 ]}
                 rows={lessons.map((lesson) => ({
                   id: lesson.id,
@@ -245,7 +241,7 @@ export default async function TeacherLessonsPage({
                     <Link
                       key="title"
                       href={`/teacher/lessons/${lesson.id}`}
-                      className="font-medium text-ink underline-offset-2 hover:underline"
+                      className="font-semibold text-ink underline-offset-2 hover:underline"
                     >
                       {lesson.title}
                     </Link>,
@@ -253,7 +249,12 @@ export default async function TeacherLessonsPage({
                     lesson.subject_name,
                     courseName(lesson.course_name),
                     formatUpdated(lesson.updated_at),
-                    <StatusBadge key="status" label={statusLabel(lesson.status)} />,
+                    <TeacherStatusBadge key="status" status={lesson.status} />,
+                    <LessonRowActions
+                      key="actions"
+                      lessonId={lesson.id}
+                      lessonTitle={lesson.title}
+                    />,
                   ],
                 }))}
               />

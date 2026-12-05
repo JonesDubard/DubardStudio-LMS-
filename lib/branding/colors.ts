@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-/** Neutral gray fallback when a school has not set colors (FR-2.3.5). */
-export const DEFAULT_BRAND_PRIMARY = "#333333";
-export const DEFAULT_BRAND_SECONDARY = "#666666";
+/** Dubard Brand DNA fallbacks when a school has not set colors (FR-2.3.5). */
+export const DEFAULT_BRAND_PRIMARY = "#002147";
+export const DEFAULT_BRAND_SECONDARY = "#50C878";
 
 const HEX_MESSAGE = "Enter a hex color like #1E40AF.";
 

@@ -5,7 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavIconBadge } from "@/components/shared/NavIconBadge";
 import { SignOutButton } from "@/components/shared/SignOutButton";
-import { desktopSideNav, navLabel, navLink, navLinkActive } from "@/lib/ui/styles";
+import {
+  desktopSideNav,
+  mobileDock,
+  navLabel,
+  navLink,
+  navLinkActive,
+} from "@/lib/ui/styles";
 
 const items = [
   {
@@ -83,7 +89,7 @@ export function BottomNav() {
 
       <nav
         aria-label="Student"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-md md:hidden"
+        className={mobileDock}
       >
         <div className="mx-auto grid w-full grid-cols-5">
           {items.map((item) => {
@@ -103,7 +109,7 @@ export function BottomNav() {
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                     active
-                      ? "bg-brand-primary/10 text-brand-primary"
+                      ? "bg-emeraldBrand/15 text-emeraldBrand"
                       : "text-ink-muted"
                   }`}
                 >

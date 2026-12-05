@@ -3,11 +3,23 @@ import Dexie, { type Table } from "dexie";
 export type SavedLesson = {
   id: string;
   tenantId: string;
-  studentId: string;
+  userId: string;
   title: string;
   description: string | null;
   htmlContent: string;
   pdfUrls: string[];
+  savedAt: string;
+};
+
+type LegacySavedLesson = {
+  id: string;
+  tenantId: string;
+  studentId?: string;
+  userId?: string;
+  title: string;
+  description: string | null;
+  htmlContent: string;
+  pdfUrls?: string[];
   savedAt: string;
 };
 
@@ -29,8 +41,25 @@ class TerraLearnOfflineDatabase extends Dexie {
         await transaction
           .table("saved_lessons")
           .toCollection()
-          .modify((lesson: SavedLesson) => {
-            lesson.pdfUrls = [];
+          .modify((lesson: LegacySavedLesson) => {
+            lesson.pdfUrls = lesson.pdfUrls ?? [];
+          });
+      });
+    this.version(3)
+      .stores({
+        saved_lessons:
+          "&[tenantId+userId+id], tenantId, userId, [tenantId+userId], savedAt, [tenantId+userId+savedAt]",
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table("saved_lessons")
+          .toCollection()
+          .modify((lesson: LegacySavedLesson) => {
+            if (!lesson.userId && lesson.studentId) {
+              lesson.userId = lesson.studentId;
+            }
+            delete lesson.studentId;
+            lesson.pdfUrls = lesson.pdfUrls ?? [];
           });
       });
   }

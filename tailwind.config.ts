@@ -10,11 +10,22 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "var(--font-inter)",
+          "var(--font-dm-sans)",
+          "DM Sans",
           "ui-sans-serif",
           "system-ui",
           "sans-serif",
         ],
+        mono: [
+          "var(--font-dm-mono)",
+          "DM Mono",
+          "ui-monospace",
+          "monospace",
+        ],
+      },
+      borderRadius: {
+        xl: "0.75rem",
+        "2xl": "1rem",
       },
       colors: {
         brand: {
@@ -71,11 +82,19 @@ const config: Config = {
           blue: "var(--product-blue)",
           soft: "var(--product-blue-soft)",
         },
+        emeraldBrand: {
+          DEFAULT: "var(--emerald)",
+          hover: "var(--emerald-hover)",
+          pale: "var(--emerald-pale)",
+        },
         overlay: "var(--overlay)",
       },
       boxShadow: {
-        card: "0 1px 2px rgb(23 32 51 / 0.04), 0 10px 28px -18px rgb(23 43 77 / 0.28)",
-        lift: "0 8px 24px -12px rgb(23 43 77 / 0.22)",
+        card: "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        lift: "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        dock: "0 -8px 24px -16px rgb(0 33 71 / 0.18)",
+        emerald:
+          "0 10px 15px -3px rgb(16 185 129 / 0.10), 0 4px 6px -4px rgb(16 185 129 / 0.10)",
       },
     },
   },

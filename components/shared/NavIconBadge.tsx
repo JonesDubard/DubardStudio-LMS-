@@ -10,7 +10,7 @@ export function NavIconBadge({ icon: Icon, active }: NavIconBadgeProps) {
     <span
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-200 ${
         active
-          ? "bg-brand-primary text-white"
+          ? "bg-emeraldBrand text-white"
           : "bg-slate-100 text-slate-500"
       }`}
     >

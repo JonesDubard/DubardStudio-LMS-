@@ -7,7 +7,7 @@ type TenantStatusPillProps = {
 
 const statusClassName: Record<SubscriptionStatus, string> = {
   Trial: `${badgeBase} rounded-full border-warning-border bg-warning-subtle text-warning`,
-  Active: `${badgeBase} rounded-full border-success-border bg-success-subtle text-success`,
+  Active: `${badgeBase} rounded-full border-success-border bg-success-subtle text-product-navy`,
   Suspended: `${badgeBase} rounded-full border-danger-border bg-danger-subtle text-danger`,
   Cancelled: `${badgeBase} rounded-full border-line bg-surface-muted text-ink-muted line-through`,
 };
@@ -21,7 +21,7 @@ const tenantAccentClassName: Record<SubscriptionStatus, string> = {
 
 const tenantAvatarClassName: Record<SubscriptionStatus, string> = {
   Trial: "bg-warning-subtle text-warning",
-  Active: "bg-success-subtle text-success",
+  Active: "bg-success-subtle text-product-navy",
   Suspended: "bg-danger-subtle text-danger",
   Cancelled: "bg-surface-muted text-ink-muted",
 };

@@ -56,13 +56,13 @@ export default async function LessonPage({
   if (sessionError) throw new Error(`session: ${sessionError.message}`);
   const accessToken = sessionData.session?.access_token;
   const claims = accessToken ? readAccessTokenClaims(accessToken) : null;
-  const studentId = userData.user?.id;
+  const userId = userData.user?.id;
   const offlineIdentity =
-    studentId &&
-    sessionData.session?.user.id === studentId &&
+    userId &&
+    sessionData.session?.user.id === userId &&
     claims?.tenantId &&
     claims.app_roles.includes("student")
-      ? { studentId, tenantId: claims.tenantId }
+      ? { userId, tenantId: claims.tenantId }
       : null;
 
   const paragraphs = (lesson.description ?? "")
@@ -82,7 +82,8 @@ export default async function LessonPage({
           offlineIdentity ? (
             <SaveOfflineButton
               tenantId={offlineIdentity.tenantId}
-              studentId={offlineIdentity.studentId}
+              userId={offlineIdentity.userId}
+              allowedRole="student"
               lesson={lesson}
             />
           ) : null
