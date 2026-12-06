@@ -1,6 +1,6 @@
 /**
  * Turns a database error into one plain sentence for the School Admin screens
- * (US-026.5 and US-026.7). The database rules in migration 0031 start their message with a
+ * (US-026.5 and US-026.7). The database rules in migration 0032 start their message with a
  * short code ("class_in_use: 10A still has 1 student ..."); the text after the code is
  * already written for people and is shown as it is.
  *
@@ -13,7 +13,7 @@ export type DbErrorLike = {
   code?: string | null;
 };
 
-/** Codes raised by the rules in migration 0031. The text after "code: " is for people. */
+/** Codes raised by the rules in migration 0032. The text after "code: " is for people. */
 const RULE_CODES = [
   "term_outside_year",
   "year_excludes_terms",
@@ -30,6 +30,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   academic_years_tenant_name_key: "A year with this name already exists.",
   terms_year_name_key: "A term with this name already exists in this academic year.",
   terms_year_sequence_key: "Another term already has that position in this year. Try again.",
+  classes_tenant_name_key: "A class with this name already exists.",
   subjects_tenant_name_key: "A subject with this name already exists.",
   class_subjects_class_id_subject_id_key: "This subject is already linked to that class.",
   courses_class_subject_term_key: "This class and subject already have a course in that term.",
@@ -55,10 +56,12 @@ function humanize(column: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function friendlyDbError(
-  error: DbErrorLike,
-  fallback = "That could not be saved. Try again.",
-): string {
+/**
+ * The sentence for an error this file knows exactly: one of the rules from migration 0032
+ * (its own text, which says what is in the way) or a unique rule / check by name.
+ * Returns null for anything else, so a caller can still use its own wording for those.
+ */
+export function knownDbError(error: DbErrorLike): string | null {
   const message = error.message ?? "";
 
   for (const code of RULE_CODES) {
@@ -68,6 +71,18 @@ export function friendlyDbError(
   for (const [name, text] of Object.entries(CONSTRAINT_MESSAGES)) {
     if (message.includes(`"${name}"`)) return text;
   }
+
+  return null;
+}
+
+export function friendlyDbError(
+  error: DbErrorLike,
+  fallback = "That could not be saved. Try again.",
+): string {
+  const message = error.message ?? "";
+
+  const known = knownDbError(error);
+  if (known) return known;
 
   if (error.code === "23502" || message.includes("violates not-null constraint")) {
     const column = /null value in column "([^"]+)"/.exec(message)?.[1];

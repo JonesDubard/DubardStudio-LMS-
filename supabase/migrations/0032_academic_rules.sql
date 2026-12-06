@@ -53,7 +53,8 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 1. Unique names (subjects and courses already have theirs, from 0006; class names may repeat on purpose, see 0013)
+-- 1. Unique names for years and terms. Subjects and courses already have theirs (0006).
+--    Class names are deliberately NOT unique: 0013_class_name_not_unique.sql dropped that rule.
 -- ---------------------------------------------------------------------------
 
 CREATE UNIQUE INDEX IF NOT EXISTS academic_years_tenant_name_key

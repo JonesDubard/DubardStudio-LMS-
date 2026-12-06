@@ -17,7 +17,7 @@ describe("friendlyDbError (US-026.5 / US-026.7)", () => {
     ).toBe("Early (31 Aug 2026 to 30 Sep 2026) must be inside 2026 (1 Sep 2026 to 31 Jul 2027).");
   });
 
-  it("knows every rule code from migration 0031", () => {
+  it("knows every rule code from the academic rules migration", () => {
     for (const code of [
       "term_outside_year",
       "year_excludes_terms",

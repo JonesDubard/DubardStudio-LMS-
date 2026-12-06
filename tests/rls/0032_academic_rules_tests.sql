@@ -127,25 +127,25 @@ INSERT INTO public.tenants (id, name, subdomain) VALUES
   ('b0000000-0000-4000-8000-000000000b0b', 'School B 0032', 'school-b-0032');
 
 INSERT INTO auth.users (id, email) VALUES
-  ('e1000000-0000-4000-8000-000000000001', 'aa-0032@test'),
-  ('e2000000-0000-4000-8000-000000000001', 'ta-0032@test'),
-  ('e3000000-0000-4000-8000-000000000001', 'sa-0032@test'),
-  ('e4000000-0000-4000-8000-000000000001', 'pa-0032@test'),
-  ('e5000000-0000-4000-8000-000000000001', 'ab-0032@test');
+  ('a1000000-0000-4000-8000-000000000001', 'aa-0032@test'),
+  ('a2000000-0000-4000-8000-000000000001', 'ta-0032@test'),
+  ('a3000000-0000-4000-8000-000000000001', 'sa-0032@test'),
+  ('a4000000-0000-4000-8000-000000000001', 'pa-0032@test'),
+  ('b1000000-0000-4000-8000-000000000001', 'ab-0032@test');
 
 INSERT INTO public.profiles (id, tenant_id, full_name, email) VALUES
-  ('e1000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'aA', 'aa-0032@test'),
-  ('e2000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'tA', 'ta-0032@test'),
-  ('e3000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'sA', 'sa-0032@test'),
-  ('e4000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'pA', 'pa-0032@test'),
-  ('e5000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000b0b', 'aB', 'ab-0032@test');
+  ('a1000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'aA', 'aa-0032@test'),
+  ('a2000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'tA', 'ta-0032@test'),
+  ('a3000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'sA', 'sa-0032@test'),
+  ('a4000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'pA', 'pa-0032@test'),
+  ('b1000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000b0b', 'aB', 'ab-0032@test');
 
 INSERT INTO public.memberships (tenant_id, profile_id, role) VALUES
-  ('a0000000-0000-4000-8000-000000000a0a', 'e1000000-0000-4000-8000-000000000001', 'school_admin'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'e2000000-0000-4000-8000-000000000001', 'teacher'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'e3000000-0000-4000-8000-000000000001', 'student'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'e4000000-0000-4000-8000-000000000001', 'parent'),
-  ('b0000000-0000-4000-8000-000000000b0b', 'e5000000-0000-4000-8000-000000000001', 'school_admin');
+  ('a0000000-0000-4000-8000-000000000a0a', 'a1000000-0000-4000-8000-000000000001', 'school_admin'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a2000000-0000-4000-8000-000000000001', 'teacher'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000001', 'student'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a4000000-0000-4000-8000-000000000001', 'parent'),
+  ('b0000000-0000-4000-8000-000000000b0b', 'b1000000-0000-4000-8000-000000000001', 'school_admin');
 
 INSERT INTO public.academic_years (id, tenant_id, name, start_date, end_date, is_current) VALUES
   ('a5000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', '2026', '2026-09-01', '2027-07-31', true),
@@ -182,10 +182,10 @@ INSERT INTO public.gradebook_categories (tenant_id, course_id, name, weight) VAL
   ('a0000000-0000-4000-8000-000000000a0a', 'aa000000-0000-4000-8000-00000000000b', 'Quizzes', 20);
 
 INSERT INTO public.lessons (id, tenant_id, course_id, title, created_by) VALUES
-  ('ab000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'aa000000-0000-4000-8000-00000000000a', 'L1', 'e2000000-0000-4000-8000-000000000001');
+  ('ab000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'aa000000-0000-4000-8000-00000000000a', 'L1', 'a2000000-0000-4000-8000-000000000001');
 
 INSERT INTO public.enrollments (tenant_id, student_id, class_id, academic_year_id) VALUES
-  ('a0000000-0000-4000-8000-000000000a0a', 'e3000000-0000-4000-8000-000000000001', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001');
+  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000001', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001');
 
 -- ---------------------------------------------------------------------------
 -- 1. The rules (as the database owner: they hold for everyone)
@@ -212,8 +212,13 @@ SELECT rls_test.refused('a second term with the same name in a year is refused',
   $$INSERT INTO public.terms (tenant_id, academic_year_id, name, start_date, end_date) VALUES ('a0000000-0000-4000-8000-000000000a0a', 'a5000000-0000-4000-8000-000000000001', 'Term 1', '2026-10-01', '2026-10-30')$$, 'terms_year_name_key');
 SELECT rls_test.rows('the same term name in another year is fine',
   $$INSERT INTO public.terms (tenant_id, academic_year_id, name, start_date, end_date) VALUES ('a0000000-0000-4000-8000-000000000a0a', 'a5000000-0000-4000-8000-000000000002', 'Term 1', '2027-09-01', '2027-12-20')$$, 1);
-SELECT rls_test.rows('two classes can share a name (0013 allows it)',
+-- Class names are NOT unique on purpose: migration 0013_class_name_not_unique.sql dropped that rule
+-- (two classes can share a name, for example two streams of Grade 5). If the team decides otherwise,
+-- put the unique index back and turn this check into a "refused" check again.
+SELECT rls_test.rows('two classes may share a name in a school (migration 0013 allows it)',
   $$INSERT INTO public.classes (tenant_id, name) VALUES ('a0000000-0000-4000-8000-000000000a0a', '10A')$$, 1);
+SELECT rls_test.rows('...and the empty extra class can be deleted again',
+  $$DELETE FROM public.classes WHERE name = '10A' AND id <> 'a7000000-0000-4000-8000-00000000000a' AND tenant_id = 'a0000000-0000-4000-8000-000000000a0a'$$, 1);
 SELECT rls_test.refused('a second subject with the same name is refused',
   $$INSERT INTO public.subjects (tenant_id, name) VALUES ('a0000000-0000-4000-8000-000000000a0a', 'Maths')$$, 'subjects_tenant_name_key');
 SELECT rls_test.refused('linking the same subject to the same class twice is refused',
@@ -265,7 +270,7 @@ SELECT rls_test.is('...the categories are gone',
 -- 2. School Admin A: create, edit, list and delete all six, in their own school only
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('e1000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('a1000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 
 -- academic years
@@ -348,19 +353,19 @@ RESET ROLE;
 -- 3. Teacher, student and parent: read what they need, change nothing (US-026.6)
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('e2000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('a2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.reads_own_school_only('a teacher', 'a0000000-0000-4000-8000-000000000a0a', 'b0000000-0000-4000-8000-000000000b0b');
 SELECT rls_test.cannot_write_school_a('a teacher');
 RESET ROLE;
 
-SELECT rls_test.login('e3000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('a3000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.reads_own_school_only('a student', 'a0000000-0000-4000-8000-000000000a0a', 'b0000000-0000-4000-8000-000000000b0b');
 SELECT rls_test.cannot_write_school_a('a student');
 RESET ROLE;
 
-SELECT rls_test.login('e4000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('a4000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.reads_own_school_only('a parent', 'a0000000-0000-4000-8000-000000000a0a', 'b0000000-0000-4000-8000-000000000b0b');
 SELECT rls_test.cannot_write_school_a('a parent');
@@ -370,7 +375,7 @@ RESET ROLE;
 -- 4. Another school's admin: sees and changes nothing of school A
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('e5000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('b1000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.reads_own_school_only('another school''s admin', 'b0000000-0000-4000-8000-000000000b0b', 'a0000000-0000-4000-8000-000000000a0a');
 SELECT rls_test.cannot_write_school_a('another school''s admin');
