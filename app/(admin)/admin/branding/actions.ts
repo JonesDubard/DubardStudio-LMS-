@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import type { ActionResult } from "@/lib/academic/schema";
 import { brandingColorsSchema } from "@/lib/branding/colors";
+import { resizeLogoToWebp } from "@/lib/branding/resize-logo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,11 +61,7 @@ function isTenantFailure(
 
 const LOGO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const LOGO_LIMIT = 10 * 1024 * 1024;
-
-function safeLogoName(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
-  return cleaned.slice(0, 80) || "logo";
-}
+const PUBLIC_BRANDING_BUCKET = "public-branding";
 
 export async function uploadSchoolLogo(
   kind: "logo" | "header",
@@ -78,42 +75,38 @@ export async function uploadSchoolLogo(
   const tenant = await requireSchoolAdmin(supabase);
   if (isTenantFailure(tenant)) return tenant;
 
+  let webp: Buffer;
+  try {
+    webp = await resizeLogoToWebp(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    return fail("That image could not be processed. Try a different JPEG, PNG, or WebP.");
+  }
+
   const fileId = crypto.randomUUID();
-  const storagePath = `${tenant.tenantId}/branding/${fileId}/${safeLogoName(file.name)}`;
-  const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
-    contentType: file.type,
-    upsert: false,
-  });
+  const storagePath = `${tenant.tenantId}/branding/${fileId}.webp`;
+  const uploaded = await supabase.storage
+    .from(PUBLIC_BRANDING_BUCKET)
+    .upload(storagePath, webp, {
+      contentType: "image/webp",
+      upsert: false,
+    });
   if (uploaded.error) return fail(uploaded.error.message);
 
-  const inserted = await supabase
-    .from("files")
-    .insert({
-      id: fileId,
-      tenant_id: tenant.tenantId,
-      storage_path: storagePath,
-      original_name: file.name.slice(0, 200),
-      mime_type: file.type,
-      size_bytes: file.size,
-      uploaded_by: tenant.userId,
-    })
-    .select("id")
-    .returns<{ id: string }[]>();
-  if (inserted.error || !inserted.data || inserted.data.length === 0) {
-    await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(inserted.error?.message ?? "The logo was not saved.");
-  }
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(PUBLIC_BRANDING_BUCKET).getPublicUrl(storagePath);
 
   const column = kind === "header" ? "header_logo_url" : "logo_url";
   // header_logo_url is granted to school admins in migration 0012. The service
   // role writes it so the save works before that migration is applied.
   const updated = await createAdminClient()
     .from("tenants")
-    .update({ [column]: storagePath })
+    .update({ [column]: publicUrl })
     .eq("id", tenant.tenantId)
     .select("id")
     .returns<{ id: string }[]>();
   if (updated.error || !updated.data || updated.data.length === 0) {
+    await supabase.storage.from(PUBLIC_BRANDING_BUCKET).remove([storagePath]);
     return fail(updated.error?.message ?? "The logo was not saved on the school.");
   }
 
