@@ -25,9 +25,9 @@ GRANT USAGE ON SCHEMA rls_test TO service_role, authenticated;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA rls_test TO service_role, authenticated;
 
 INSERT INTO public.tenants (id, name, subdomain, contact_name, contact_email, subscription_status, onboarding_status, primary_color, secondary_color)
-VALUES ('91000000-0000-4000-8000-000000000001', 'Invite School', 'invite-school', 'Ada', 'ada@example.test', 'trial', 'provisioning', '#1F3A5F', '#F2A900'),
-       ('91000000-0000-4000-8000-000000000002', 'Other School',  'other-school',  'Bo',  'bo@example.test',  'trial', 'provisioning', '#1F3A5F', '#F2A900'),
-       ('91000000-0000-4000-8000-000000000003', 'Frozen School', 'frozen-school', 'Cy',  'cy@example.test',  'suspended', 'provisioning', '#1F3A5F', '#F2A900');
+VALUES ('91000000-0000-4000-8000-000000000001', 'Invite School', 'invite-school', 'Ada', 'ada@example.test', 'trial', 'not_started', '#1F3A5F', '#F2A900'),
+       ('91000000-0000-4000-8000-000000000002', 'Other School',  'other-school',  'Bo',  'bo@example.test',  'trial', 'not_started', '#1F3A5F', '#F2A900'),
+       ('91000000-0000-4000-8000-000000000003', 'Frozen School', 'frozen-school', 'Cy',  'cy@example.test',  'suspended', 'not_started', '#1F3A5F', '#F2A900');
 
 CREATE TABLE rls_test.ids (k text, v uuid);
 GRANT ALL ON rls_test.ids TO service_role;
