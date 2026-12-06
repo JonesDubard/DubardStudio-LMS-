@@ -18,3 +18,6 @@ tsconfig.tsbuildinfo
 .vercel
 
 /deno.lock
+
+# Sentry Config File
+.env.sentry-build-plugin

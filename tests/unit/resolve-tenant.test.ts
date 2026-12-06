@@ -30,6 +30,14 @@ describe("resolveTenantSubdomain", () => {
     expect(resolveTenantSubdomain("PILOTSCHOOL.ourlms.com")).toBe("pilotschool");
   });
 
+  it("strips a staging- prefix before returning the tenant slug", () => {
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ourlms.com";
+    expect(resolveTenantSubdomain("staging-pilot1.ourlms.com")).toBe("pilot1");
+    expect(resolveTenantSubdomain("staging-pilot1.localhost")).toBe("pilot1");
+    expect(resolveTenantSubdomain("STAGING-PILOT1.ourlms.com")).toBe("pilot1");
+    expect(resolveTenantSubdomain("staging-.ourlms.com")).toBeNull();
+  });
+
   it("resolves a localhost subdomain for local development", () => {
     process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ourlms.com";
     expect(resolveTenantSubdomain("localhost")).toBeNull();

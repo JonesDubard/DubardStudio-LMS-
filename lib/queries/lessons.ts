@@ -1,3 +1,4 @@
+
 /**
  * Teacher lesson reads. RLS applies the JWT tenant_id. Do not filter tenant_id here.
  * Assigned courses come from teacher_assignments.
@@ -56,10 +57,13 @@ export function parseLessonStatus(
   value: string | undefined,
 ): LessonStatus | undefined {
   if (!value) return undefined;
+
   const normalized = value.toLowerCase();
+
   if (LESSON_STATUSES.includes(normalized as LessonStatus)) {
     return normalized as LessonStatus;
   }
+
   return undefined;
 }
 
@@ -67,8 +71,10 @@ export async function getSignedInTeacherId(
   supabase: SupabaseClient,
 ): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
+
   if (error) throw new Error(`auth: ${error.message}`);
   if (!data.user) throw new Error("You need to sign in again.");
+
   return data.user.id;
 }
 
@@ -78,12 +84,15 @@ async function rowsById(
   ids: string[],
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
+
   const result = await supabase
     .from(table)
     .select(NAMED_COLUMNS)
     .in("id", ids)
     .returns<NamedRow[]>();
+
   const rows = unwrap(table, result);
+
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
@@ -94,8 +103,10 @@ async function assignedClassSubjectIds(
   const result = await supabase
     .from("teacher_assignments")
     .select("class_subject_id");
+
   if (result.error) {
     const message = result.error.message.toLowerCase();
+
     if (
       message.includes("does not exist") ||
       message.includes("schema cache") ||
@@ -103,8 +114,10 @@ async function assignedClassSubjectIds(
     ) {
       return null;
     }
+
     throw new Error(`teacher_assignments: ${result.error.message}`);
   }
+
   return [
     ...new Set(
       (result.data ?? []).map(
@@ -118,7 +131,9 @@ export async function getTeacherCourses(
   supabase: SupabaseClient,
 ): Promise<TeacherCourse[]> {
   const classSubjectIds = await assignedClassSubjectIds(supabase);
+
   if (!classSubjectIds || classSubjectIds.length === 0) return [];
+
   const courseQuery = supabase
     .from("courses")
     .select(COURSE_COLUMNS)
@@ -126,25 +141,30 @@ export async function getTeacherCourses(
     .order("created_at", { ascending: true });
 
   const courses = unwrap("courses", await courseQuery.returns<Course[]>());
+
   if (courses.length === 0) return [];
 
   const linkIds = [
     ...new Set(courses.map((course) => course.class_subject_id)),
   ];
+
   const linkResult = await supabase
     .from("class_subjects")
     .select(CLASS_SUBJECT_COLUMNS)
     .in("id", linkIds)
     .returns<Pick<ClassSubject, "id" | "class_id" | "subject_id">[]>();
+
   const links = unwrap("class_subjects", linkResult);
   const linkById = new Map(links.map((link) => [link.id, link]));
 
   const classNames = await rowsById(supabase, "classes", [
     ...new Set(links.map((link) => link.class_id)),
   ]);
+
   const subjectNames = await rowsById(supabase, "subjects", [
     ...new Set(links.map((link) => link.subject_id)),
   ]);
+
   const termNames = await rowsById(supabase, "terms", [
     ...new Set(courses.map((course) => course.term_id)),
   ]);
@@ -154,11 +174,13 @@ export async function getTeacherCourses(
     const className = link ? classNames.get(link.class_id) : undefined;
     const subjectName = link ? subjectNames.get(link.subject_id) : undefined;
     const termName = termNames.get(course.term_id);
+
     if (!link || !className || !subjectName || !termName) {
       throw new Error(
         `courses: class, subject, or term was not found for course ${course.id}`,
       );
     }
+
     return {
       ...course,
       class_id: link.class_id,
@@ -180,6 +202,7 @@ function matchingCourses(
       return false;
     }
     if (filters.termId && course.term_id !== filters.termId) return false;
+
     return true;
   });
 }
@@ -190,7 +213,11 @@ type LessonListRow = {
   status: string;
   updated_at: string;
   course_id: string;
-  is_reusable: boolean;
+  is_reusable?: boolean;
+};
+
+type MyLessonsResponse = {
+  lessons: LessonListRow[];
 };
 
 export async function getTeacherLessons(
@@ -201,43 +228,52 @@ export async function getTeacherLessons(
     await getTeacherCourses(supabase),
     filters,
   );
+
   if (courses.length === 0) return [];
 
-  let query = supabase
-    .from("lessons")
-    .select("id, title, status, updated_at, course_id")
-    .in(
-      "course_id",
-      courses.map((course) => course.id),
-    )
-    .order("updated_at", { ascending: false });
-
-  if (filters.status) query = query.eq("status", filters.status);
-  if (filters.isReusable !== undefined) {
-    query = query.eq("is_reusable", filters.isReusable);
-  }
-  if (filters.limit && filters.limit > 0) query = query.limit(filters.limit);
-
-  const rows = unwrap("lessons", await query.returns<LessonListRow[]>());
   const courseById = new Map(courses.map((course) => [course.id, course]));
 
-  return rows.map((row) => {
-    const course = courseById.get(row.course_id);
-    if (!course) {
-      throw new Error(
-        `lessons: course ${row.course_id} was not in the teacher's courses`,
-      );
-    }
-    return {
-      id: row.id,
-      title: row.title,
-      status: lessonStatus(row.status),
-      course_name: course.name,
-      class_name: course.class_name,
-      subject_name: course.subject_name,
-      updated_at: row.updated_at,
-    };
+  const { data, error } = await supabase.rpc("my_lessons", {
+    p_class_id: filters.classId ?? null,
+    p_subject_id: filters.subjectId ?? null,
+    p_term_id: filters.termId ?? null,
+    p_status: filters.status ?? null,
+    p_page_size: filters.limit ?? 20,
+    p_cursor: null,
   });
+
+  if (error) {
+    throw new Error(`my_lessons: ${error.message}`);
+  }
+
+  const response = data as MyLessonsResponse | null;
+  const lessons = response?.lessons ?? [];
+
+  return lessons
+    .filter((row) => courseById.has(row.course_id))
+    .filter((row) => {
+      if (filters.isReusable === undefined) return true;
+      return row.is_reusable === filters.isReusable;
+    })
+    .map((row) => {
+      const course = courseById.get(row.course_id);
+
+      if (!course) {
+        throw new Error(
+          `lessons: course ${row.course_id} was not in the teacher's courses`,
+        );
+      }
+
+      return {
+        id: row.id,
+        title: row.title,
+        status: lessonStatus(row.status),
+        course_name: course.name,
+        class_name: course.class_name,
+        subject_name: course.subject_name,
+        updated_at: row.updated_at,
+      };
+    });
 }
 
 const UUID_PATTERN =
@@ -248,15 +284,21 @@ export async function getLessonById(
   lessonId: string,
 ): Promise<Lesson | null> {
   if (!UUID_PATTERN.test(lessonId)) return null;
+
   const result = await supabase
     .from("lessons")
     .select(LESSON_COLUMNS)
     .eq("id", lessonId)
     .maybeSingle()
     .returns<Lesson>();
+
   if (result.error) throw new Error(`lessons: ${result.error.message}`);
   if (!result.data) return null;
-  return { ...result.data, status: lessonStatus(result.data.status) };
+
+  return {
+    ...result.data,
+    status: lessonStatus(result.data.status),
+  };
 }
 
 /**
@@ -273,6 +315,7 @@ export async function getLessonsForCourse(
     .eq("course_id", courseId)
     .order("updated_at", { ascending: false })
     .returns<Lesson[]>();
+
   return unwrap("lessons", result).map((lesson) => ({
     ...lesson,
     status: lessonStatus(lesson.status),
@@ -293,20 +336,37 @@ export async function getLessonMaterials(
     .select("id, file_id, external_url, sort_order")
     .eq("lesson_id", lessonId)
     .order("sort_order", { ascending: true })
-    .returns<{ id: string; file_id: string | null; external_url: string | null }[]>();
+    .returns<{
+      id: string;
+      file_id: string | null;
+      external_url: string | null;
+    }[]>();
+
   const rows = unwrap("lesson_materials", result);
-  const fileIds = rows.flatMap((row) => (row.file_id ? [row.file_id] : []));
+
+  const fileIds = rows.flatMap((row) =>
+    row.file_id ? [row.file_id] : [],
+  );
+
   const names = new Map<string, string>();
+
   if (fileIds.length > 0) {
     const files = await supabase
       .from("files")
       .select("id, original_name")
       .in("id", fileIds)
       .returns<{ id: string; original_name: string }[]>();
-    for (const file of unwrap("files", files)) names.set(file.id, file.original_name);
+
+    for (const file of unwrap("files", files)) {
+      names.set(file.id, file.original_name);
+    }
   }
+
   return rows.map((row) => ({
     id: row.id,
-    name: (row.file_id && names.get(row.file_id)) || row.external_url || "Material",
+    name:
+      (row.file_id && names.get(row.file_id)) ||
+      row.external_url ||
+      "Material",
   }));
 }

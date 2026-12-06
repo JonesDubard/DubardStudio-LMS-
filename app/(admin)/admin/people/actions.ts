@@ -345,3 +345,28 @@ export async function linkParentChild(
   return { ok: true };
 }
 
+export async function unlinkParentChild(
+  parentId: string,
+  studentId: string,
+): Promise<ActionResult> {
+  const parsed = ids(parentId, studentId);
+  if ("ok" in parsed) return parsed;
+
+  const session = await requireSchoolAdmin();
+  if (isDenied(session)) return session;
+  const { supabase } = session;
+
+  const deleted = await supabase
+    .from("parent_children")
+    .delete()
+    .eq("parent_id", parsed.personId)
+    .eq("student_id", parsed.optionId)
+    .select("id");
+  if (deleted.error) return fail(deleted.error.message);
+  if (!deleted.data || deleted.data.length === 0) {
+    return fail("That child is not linked to this parent.");
+  }
+
+  revalidatePeople();
+  return { ok: true };
+}
