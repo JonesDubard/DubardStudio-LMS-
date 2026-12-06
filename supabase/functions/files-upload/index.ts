@@ -1,6 +1,13 @@
+// POST /functions/v1/files-upload
+//
+//   Authorization: Bearer <the user's access token>
+//   x-upload-type: logos | materials | submissions | avatars
+//   x-file-name:   the file name, percent-encoded (encodeURIComponent)
+//   body:          the raw file bytes
+//
 // The school is NEVER taken from the request: it comes from the tenant_id claim
 // in the verified token. Likewise the user id (used as the folder for student
-// submissions, see 0009) comes from the verified token, never from a header or
+// submissions and avatars, see 0009) comes from the verified token, never from a header or
 // the body. Every check lives in _shared/storage.ts.
 //
 // 201 -> { file: { id, storage_path, original_name, mime_type, size_bytes } }
@@ -8,7 +15,7 @@
 
 import {
   assertMayUpload,
-  BUCKETS,
+  maxBytesFor,
   readBodyCapped,
   StorageError,
   UPLOAD_TYPES,
@@ -46,10 +53,10 @@ Deno.serve(async (req) => {
       throw new StorageError("invalid_input", 400, "x-file-name must be percent-encoded.");
     }
 
-    // Stops reading as soon as the bucket limit is passed.
+    // Stops reading as soon as this upload type's size limit is passed (2 MB for avatars, 10 MB otherwise).
     const bytes = await readBodyCapped(
       req.body,
-      BUCKETS["tenant-files"].maxBytes,
+      maxBytesFor(type as UploadType),
       req.headers.get("content-length"),
     );
 

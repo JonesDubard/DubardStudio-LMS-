@@ -10,6 +10,19 @@ export const metadata: Metadata = {
   title: "Settings",
 };
 
+/** A short-lived link to the profile photo, made by the files-sign function. No photo, or any problem: null. */
+async function photoLink(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  fileId: string | null,
+): Promise<string | null> {
+  if (!fileId) return null;
+  const { data, error } = await supabase.functions.invoke("files-sign", {
+    body: { file_id: fileId },
+  });
+  if (error) return null;
+  return (data as { url?: string } | null)?.url ?? null;
+}
+
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -26,9 +39,14 @@ export default async function SettingsPage({
   const profileResult = userData.user
     ? await supabase
         .from("profiles")
-        .select("full_name, email")
+        .select("full_name, email, phone, photo_file_id")
         .eq("id", userData.user.id)
-        .maybeSingle<{ full_name: string; email: string }>()
+        .maybeSingle<{
+          full_name: string;
+          email: string;
+          phone: string | null;
+          photo_file_id: string | null;
+        }>()
     : { data: null, error: null };
 
   if (profileResult.error) {
@@ -37,6 +55,7 @@ export default async function SettingsPage({
 
   const profile = profileResult.data;
   const loginEmail = userData.user?.email ?? profile?.email ?? "";
+  const photoUrl = await photoLink(supabase, profile?.photo_file_id ?? null);
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -55,7 +74,12 @@ export default async function SettingsPage({
       </header>
       <main className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8">
         {profile ? (
-          <ProfileForm fullName={profile.full_name} email={loginEmail} />
+          <ProfileForm
+            fullName={profile.full_name}
+            email={loginEmail}
+            phone={profile.phone ?? ""}
+            photoUrl={photoUrl}
+          />
         ) : (
           <p className={`${surfaceCard} p-5 text-sm leading-6 text-ink-secondary`}>
             This account has no school profile.
