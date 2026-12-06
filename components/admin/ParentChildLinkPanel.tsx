@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { linkParentChild } from "@/app/(admin)/admin/people/actions";
-import { alertError, buttonPrimary, fieldControl, fieldLabel } from "@/lib/ui/styles";
+import { linkParentChild, unlinkParentChild } from "@/app/(admin)/admin/people/actions";
+import { alertError, buttonPrimary, buttonSecondary, fieldControl, fieldLabel } from "@/lib/ui/styles";
 
 type StudentOption = { id: string; name: string; email: string };
 type LinkedChild = { id: string; name: string };
@@ -27,6 +27,7 @@ export function ParentChildLinkPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const linkedIds = useMemo(
     () => new Set(linkedChildren.map((child) => child.id)),
@@ -64,6 +65,19 @@ export function ParentChildLinkPanel({
     router.refresh();
   }
 
+  async function onUnlink(childId: string) {
+    if (!parentId) return;
+    setError(null);
+    setRemovingId(childId);
+    const result = await unlinkParentChild(parentId, childId);
+    setRemovingId(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
   return (
     <section className="border border-line bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-6">
@@ -87,8 +101,16 @@ export function ParentChildLinkPanel({
           ) : (
             <ul className="mt-3 divide-y divide-line border border-line">
               {linkedChildren.map((child) => (
-                <li key={child.id} className="px-4 py-3 font-medium">
-                  {child.name}
+                <li key={child.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span className="font-medium">{child.name}</span>
+                  <button
+                    type="button"
+                    className={buttonSecondary}
+                    disabled={removingId !== null}
+                    onClick={() => void onUnlink(child.id)}
+                  >
+                    {removingId === child.id ? "Removing..." : "Remove"}
+                  </button>
                 </li>
               ))}
             </ul>

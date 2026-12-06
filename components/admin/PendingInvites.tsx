@@ -1,6 +1,7 @@
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { createClient } from "@/lib/supabase/server";
+import { ResendParentInviteButton } from "./ResendParentInviteButton";
 
 type InviteRole = "teacher" | "student" | "school_admin" | "parent";
 
@@ -26,10 +27,17 @@ export async function PendingInvites({ role }: { role: InviteRole }) {
           columns={[
             { key: "email", header: "Email" },
             { key: "status", header: "Status" },
+            ...(role === "parent" ? [{ key: "resend", header: "" }] : []),
           ]}
           rows={pending.map((invite) => ({
             id: invite.id,
-            cells: [invite.email ?? "No email", <StatusBadge key="status" label="PENDING" />],
+            cells: [
+              invite.email ?? "No email",
+              <StatusBadge key="status" label="PENDING" />,
+              ...(role === "parent"
+                ? [<ResendParentInviteButton key="resend" invitationId={invite.id} />]
+                : []),
+            ],
           }))}
         />
       )}
