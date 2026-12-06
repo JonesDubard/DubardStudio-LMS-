@@ -1,6 +1,6 @@
--- Tests for 0033 (US-045): a teacher drafts, publishes, unpublishes, edits and lists lessons.
--- Run on a database with 0001-0033 applied; rolled back at the end.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0033_teacher_lessons_tests.sql
+-- Tests for 0036 (US-045): a teacher drafts, publishes, unpublishes, edits and lists lessons.
+-- Run on a database with 0001-0036 applied; rolled back at the end.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0036_teacher_lessons_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
 -- What is checked, by task:
@@ -697,5 +697,5 @@ SELECT rls_test.is('...with the default page size, 20 per page',
   jsonb_array_length(public.my_lessons() -> 'lessons')::text, '20');
 
 SELECT rls_test.owner() \gset
-\echo 'All 0033 tests passed. Rolling back.'
+\echo 'All 0036 tests passed. Rolling back.'
 ROLLBACK;
