@@ -32,7 +32,7 @@ export function InvitePersonForm({ role }: { role: InviteRole }) {
       return;
     }
     setEmail("");
-    setNotice("Invitation saved. No email was sent.");
+    setNotice(result.notice ?? "Invitation saved. No email was sent.");
     router.refresh();
   }
 

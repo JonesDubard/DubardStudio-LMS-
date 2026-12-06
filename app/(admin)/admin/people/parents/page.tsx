@@ -58,7 +58,8 @@ export default async function AdminParentsPage({
         <section className={`${surfaceCard} p-5`}>
           <h2 className="text-lg font-semibold">Invite a parent</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Saves a pending invitation. No email is sent.
+            Sends an invite email. A parent who is already in your school needs no new invite:
+            select them below and link the child.
           </p>
           <div className="mt-4">
             <InvitePersonForm role="parent" />
