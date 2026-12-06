@@ -1,4 +1,4 @@
--- 0022: users edit their own profile (US-005)
+-- : users edit their own profile (US-005)
 --   1. photo_file_id          the profile photo: a row in public.files (uploaded with the NF-03 helper)
 --   2. RLS policy             profiles_self_update: a user can update only their own profiles row (US-005.1)
 --   3. Column grants          only full_name, phone and photo_file_id can be changed by a signed-in

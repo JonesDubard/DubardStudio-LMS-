@@ -1,5 +1,5 @@
 
--- 0023: profile permissions and photos in storage (US-005.2 / US-005.3)
+-- : profile permissions and photos in storage (US-005.2 / US-005.3)
 --
 -- Profile permissions:
 --   1. Signed-in users can update only full_name, phone and photo_file_id.
