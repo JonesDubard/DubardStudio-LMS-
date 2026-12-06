@@ -19,6 +19,7 @@ import {
   type SubjectInput,
   type TermInput,
 } from "@/lib/academic/schema";
+import { friendlyDbError, knownDbError } from "@/lib/academic/errors";
 import { createClient } from "@/lib/supabase/server";
 
 const ACADEMIC_PATHS = [
@@ -43,21 +44,28 @@ function fail(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }
 
+/**
+ * The sentence shown for a database error.
+ * 1. The database's own sentence wins when it is one we know exactly: the rules from
+ *    migration 0032 say what is in the way ("10A still has 1 student, 1 lesson and
+ *    1 linked subject"), and named unique rules say what is duplicated.
+ * 2. Otherwise the caller's fixed sentence is used for a unique or foreign key failure.
+ * 3. Anything else goes through friendlyDbError, which never shows raw database text.
+ */
 function dbMessage(
   error: DbError,
   foreignKeyMessage: string,
-  uniqueMessage = "This subject is already linked to that class.",
+  uniqueMessage = "That already exists.",
 ): string {
+  const known = knownDbError(error);
+  if (known) return known;
   if (error.code === "23505" || error.message.toLowerCase().includes("unique")) {
     return uniqueMessage;
   }
   if (error.code === "23503") {
     return foreignKeyMessage;
   }
-  if (error.message.toLowerCase().includes("row-level security")) {
-    return "You do not have access to that record.";
-  }
-  return error.message;
+  return friendlyDbError(error);
 }
 
 function wroteRows(
@@ -293,6 +301,10 @@ export async function markAcademicYearCurrent(
   return { ok: true };
 }
 
+/**
+ * No pre-check here: the database refuses the delete while the year has terms or student
+ * enrolments, and says which (year_in_use, migration 0032). dbMessage shows that sentence.
+ */
 export async function deleteAcademicYear(id: string): Promise<ActionResult> {
   const invalid = parseId(id, "Academic year was not found.");
   if (invalid) return invalid;
@@ -300,19 +312,6 @@ export async function deleteAcademicYear(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const denied = await requireUser(supabase);
   if (denied) return denied;
-
-  const { data: terms, error: termsError } = await supabase
-    .from("terms")
-    .select("id")
-    .eq("academic_year_id", id)
-    .limit(1)
-    .returns<{ id: string }[]>();
-  if (termsError) return fail(termsError.message);
-  if (terms && terms.length > 0) {
-    return fail(
-      "This academic year has terms. Remove the terms before deleting the year.",
-    );
-  }
 
   const { data, error } = await supabase
     .from("academic_years")
@@ -325,7 +324,7 @@ export async function deleteAcademicYear(id: string): Promise<ActionResult> {
     data,
     error,
     "That academic year could not be deleted.",
-    "This academic year has terms. Remove the terms before deleting the year.",
+    "This academic year is still in use.",
   );
   if (rejected) return rejected;
 
@@ -546,7 +545,7 @@ export async function deleteTerm(id: string): Promise<ActionResult> {
     data,
     error,
     "That term could not be deleted.",
-    "This term is used by a course. Remove that course before deleting the term.",
+    "This term is still in use.",
   );
   if (rejected) return rejected;
 
@@ -619,6 +618,10 @@ export async function updateClass(
   return { ok: true };
 }
 
+/**
+ * No pre-check here: the database refuses the delete while the class has students, lessons
+ * or linked subjects, and says which, with counts (class_in_use, migration 0032).
+ */
 export async function deleteClass(id: string): Promise<ActionResult> {
   const invalid = parseId(id, "Class was not found.");
   if (invalid) return invalid;
@@ -626,19 +629,6 @@ export async function deleteClass(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const denied = await requireUser(supabase);
   if (denied) return denied;
-
-  const { data: links, error: linksError } = await supabase
-    .from("class_subjects")
-    .select("id")
-    .eq("class_id", id)
-    .limit(1)
-    .returns<{ id: string }[]>();
-  if (linksError) return fail(linksError.message);
-  if (links && links.length > 0) {
-    return fail(
-      "This class has subjects linked to it. Unlink them before deleting the class.",
-    );
-  }
 
   const { data, error } = await supabase
     .from("classes")
@@ -651,7 +641,7 @@ export async function deleteClass(id: string): Promise<ActionResult> {
     data,
     error,
     "That class could not be deleted.",
-    "This class has subjects linked to it. Unlink them before deleting the class.",
+    "This class is still in use.",
   );
   if (rejected) return rejected;
 
@@ -741,6 +731,10 @@ export async function updateSubject(
   return { ok: true };
 }
 
+/**
+ * No pre-check here: the database refuses the delete while the subject is linked to classes
+ * or has lessons, and says which, with counts (subject_in_use, migration 0032).
+ */
 export async function deleteSubject(id: string): Promise<ActionResult> {
   const invalid = parseId(id, "Subject was not found.");
   if (invalid) return invalid;
@@ -748,19 +742,6 @@ export async function deleteSubject(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const denied = await requireUser(supabase);
   if (denied) return denied;
-
-  const { data: links, error: linksError } = await supabase
-    .from("class_subjects")
-    .select("id")
-    .eq("subject_id", id)
-    .limit(1)
-    .returns<{ id: string }[]>();
-  if (linksError) return fail(linksError.message);
-  if (links && links.length > 0) {
-    return fail(
-      "This subject is linked to one or more classes. Unlink them before deleting the subject.",
-    );
-  }
 
   const { data, error } = await supabase
     .from("subjects")
@@ -773,7 +754,7 @@ export async function deleteSubject(id: string): Promise<ActionResult> {
     data,
     error,
     "That subject could not be deleted.",
-    "This subject is linked to one or more classes. Unlink them before deleting the subject.",
+    "This subject is still in use.",
   );
   if (rejected) return rejected;
 
@@ -860,7 +841,7 @@ export async function deleteClassSubject(id: string): Promise<ActionResult> {
     data,
     error,
     "That class link could not be removed.",
-    "That class link is still used by a course.",
+    "That class link is still in use.",
   );
   if (rejected) return rejected;
 
