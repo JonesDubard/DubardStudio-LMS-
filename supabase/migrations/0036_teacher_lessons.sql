@@ -1,4 +1,4 @@
--- 0033: teacher lessons (US-045)
+-- 0036: teacher lessons (US-045)
 --   1. lessons_before_write()  unpublishing a lesson (back to draft) clears published_at;
 --                              publishing sets it again
 --   2. assert_active_teacher() the caller must still be an active teacher of the school in their token
@@ -13,7 +13,7 @@
 --   - only the author, or another teacher assigned to the course, can edit; the other teacher cannot
 --     turn a published lesson back into a draft (0008)
 --   - users cannot set published_at themselves (0009)
---   tests/rls/0033_teacher_lessons_tests.sql checks all of this from the teacher's side.
+--   tests/rls/0036_teacher_lessons_tests.sql checks all of this from the teacher's side.
 --
 -- published_at, from now on:
 --   status published  -> published_at is set (when it was published; kept if it was already set)
@@ -51,7 +51,7 @@ BEGIN
     missing := missing || 'lessons and class_subjects'::text;
   END IF;
   IF array_length(missing, 1) > 0 THEN
-    RAISE EXCEPTION '0033 needs these applied first: %', array_to_string(missing, ', ');
+    RAISE EXCEPTION '0036 needs these applied first: %', array_to_string(missing, ', ');
   END IF;
 END $$;
 
