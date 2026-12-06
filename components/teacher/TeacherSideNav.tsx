@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BarChart3,
   BookOpen,
+  CalendarCheck,
   CheckCheck,
   ClipboardList,
   Home,
@@ -66,6 +68,18 @@ const navItems: {
       path.includes("/grade-entry"),
   },
   {
+    label: "Attendance",
+    href: "/teacher/attendance",
+    icon: CalendarCheck,
+    match: (path: string) => path.startsWith("/teacher/attendance"),
+  },
+  {
+    label: "Reports",
+    href: "/teacher/reports",
+    icon: BarChart3,
+    match: (path: string) => path.startsWith("/teacher/reports"),
+  },
+  {
     label: "Settings",
     href: "/settings",
     icon: Settings,
@@ -95,6 +109,11 @@ export function TeacherSideNav({
     icon: item.icon,
     active: item.match(pathname),
   }));
+  const dockItems = items.filter((item) =>
+    ["/teacher/home", "/teacher/lessons", "/teacher/assignments", "/teacher/grading"].includes(
+      item.href,
+    ),
+  );
 
   return (
     <PersonaShell
@@ -134,10 +153,11 @@ export function TeacherSideNav({
           subtitle={teacherName ? portalLabel : undefined}
           renderLogo={() => <SchoolMark src={logoUrl} schoolName={schoolName} />}
           items={items}
+          dockItems={dockItems}
         />
       }
     >
-      {children}
+      <div className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
     </PersonaShell>
   );
 }

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardList, Inbox } from "lucide-react";
-import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import {
+  AssessmentDueDate,
+  AssessmentStatusBadge,
+  AssessmentTypeBadge,
+} from "@/components/teacher/AssessmentIndicators";
 import { getTeacherAssessments } from "@/lib/queries/assessments";
 import { getTeacherCourses } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
@@ -45,6 +48,7 @@ export default async function TeacherAssignmentsPage({
         className: course.class_name,
         subjectName: course.subject_name,
         status: row.status,
+        dueDate: row.dueDate,
       }));
     }),
   );
@@ -90,31 +94,31 @@ export default async function TeacherAssignmentsPage({
         ) : assessments.length === 0 ? (
           <EmptyState icon={ClipboardList} title="No assessments in this filter." />
         ) : (
-          <DataTable
-            columns={[
-              { key: "title", header: "Assessment" },
-              { key: "type", header: "Type" },
-              { key: "class", header: "Class" },
-              { key: "subject", header: "Subject" },
-              { key: "status", header: "Status" },
-            ]}
-            rows={assessments.map((assessment) => ({
-              id: assessment.id,
-              cells: [
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {assessments.map((assessment) => (
+              <article
+                key={assessment.id}
+                className="rounded-xl border border-line bg-surface p-5 text-ink shadow-sm transition-shadow duration-200 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <AssessmentTypeBadge type={assessment.type} />
+                  <AssessmentStatusBadge status={assessment.status} />
+                </div>
                 <Link
-                  key="title"
                   href={`/teacher/assessments/${assessment.id}/submissions`}
-                  className="font-medium text-ink underline-offset-2 hover:underline"
+                  className="mt-4 block break-words text-base font-semibold tracking-tight text-ink underline-offset-2 hover:underline"
                 >
                   {assessment.title}
-                </Link>,
-                assessment.type,
-                assessment.className,
-                assessment.subjectName,
-                <StatusBadge key="status" label={assessment.status.toUpperCase()} />,
-              ],
-            }))}
-          />
+                </Link>
+                <p className="mt-2 text-sm text-ink-secondary">
+                  {assessment.className} · {assessment.subjectName}
+                </p>
+                <p className="mt-3 text-sm text-ink-muted">
+                  <AssessmentDueDate dueDate={assessment.dueDate} />
+                </p>
+              </article>
+            ))}
+          </div>
         )}
       </div>
     </main>

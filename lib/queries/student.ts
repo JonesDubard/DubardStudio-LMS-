@@ -28,7 +28,7 @@ export type StudentFeedAssignment = {
   eyebrow: string;
   title: string;
   meta: string;
-  badge: string;
+  dueDate: string | null;
   actionLabel: string;
   at: string;
 };
@@ -193,12 +193,6 @@ function isTomorrow(value: string, now: Date): boolean {
   return due >= start && due < end;
 }
 
-function dueSoon(value: string, now: Date): boolean {
-  const due = new Date(value).getTime();
-  const delta = due - now.getTime();
-  return delta >= 0 && delta <= 2 * 24 * 60 * 60 * 1000;
-}
-
 async function studentDisplayName(supabase: SupabaseClient): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
   if (error) throw new Error(`auth: ${error.message}`);
@@ -350,10 +344,7 @@ export async function getStudentFeed(
     .order("due_date", { ascending: false })
     .limit(FEED_LIMIT)
     .returns<AssessmentRow[]>();
-  const assessments = unwrap("assessments", assessmentResult).filter((row) => {
-    if (!row.due_date) return true;
-    return new Date(row.due_date).getTime() >= now.getTime();
-  });
+  const assessments = unwrap("assessments", assessmentResult);
 
   const items: StudentFeedItem[] = [];
 
@@ -389,10 +380,7 @@ export async function getStudentFeed(
           : "Assignment",
       title: assessment.title,
       meta: `${course.subjectName} · ${dueLabel}`,
-      badge:
-        assessment.due_date && dueSoon(assessment.due_date, now)
-          ? "DUE SOON"
-          : "UPCOMING",
+      dueDate: assessment.due_date,
       actionLabel: "Open Assignment",
       at,
     });
@@ -570,6 +558,8 @@ export type StudentGrade = {
   id: string;
   title: string;
   scoreLabel: string;
+  score: number | null;
+  maxScore: number | null;
   feedback: string | null;
 };
 
@@ -585,6 +575,12 @@ function scoreLabel(score: number | string | null, max: number | string | null):
   const shown = Number.isInteger(value) ? String(value) : String(value);
   if (maximum === null || !Number.isFinite(maximum)) return shown;
   return `${shown} / ${maximum}`;
+}
+
+function scoreValue(value: number | string | null): number | null {
+  if (value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /** Active classes for the signed-in student. RLS limits enrollments to that student. */
@@ -679,6 +675,8 @@ export async function getStudentGradeGroups(
       id: grade.id,
       title: assessment?.title ?? "Assessment",
       scoreLabel: scoreLabel(grade.score, assessment?.max_score ?? null),
+      score: scoreValue(grade.score),
+      maxScore: scoreValue(assessment?.max_score ?? null),
       feedback: feedback.length > 0 ? feedback : null,
     };
     const list = groups.get(heading) ?? [];

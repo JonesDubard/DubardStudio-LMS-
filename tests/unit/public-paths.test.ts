@@ -15,8 +15,16 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/sw.js.map")).toBe(true);
     expect(isPublicPath("/swe-worker-development.js")).toBe(true);
     expect(isPublicPath("/offline.html")).toBe(true);
+    expect(isPublicPath("/offline")).toBe(true);
+    expect(isPublicPath("/offline/")).toBe(true);
+    expect(isPublicPath("/parent/offline")).toBe(true);
+    expect(isPublicPath("/parent/offline/")).toBe(true);
     expect(isPublicPath("/icon.png")).toBe(true);
     expect(isPublicPath("/apple-icon.png")).toBe(true);
+    expect(isPublicPath("/icon")).toBe(true);
+    expect(isPublicPath("/icon/32")).toBe(true);
+    expect(isPublicPath("/icon/192")).toBe(true);
+    expect(isPublicPath("/apple-icon")).toBe(true);
     expect(isPublicPath("/logo.svg")).toBe(true);
     expect(isPublicPath("/favicon.ico")).toBe(true);
     expect(isPublicPath("/_next/static/chunk.js")).toBe(true);

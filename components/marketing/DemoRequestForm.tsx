@@ -6,7 +6,7 @@ import { submitDemoRequest, type DemoRequestState } from "@/app/(marketing)/cont
 import { FormField } from "@/components/shared/FormField";
 import {
   alertError,
-  buttonPrimary,
+  buttonAccent,
   buttonSecondary,
   fieldControl,
   fieldError,
@@ -28,8 +28,8 @@ export function DemoRequestForm() {
 
   if (state.status === "success") {
     return (
-      <div role="status" className="rounded-lg border border-success-border bg-success-subtle px-4 py-5">
-        <p className="text-base font-medium text-ink">
+      <div role="status" className="rounded-2xl border border-success-border bg-success-subtle px-4 py-5">
+        <p className="text-base font-medium text-product-navy">
           Thank you! We will reach out within 24 hours.
         </p>
         <Link href="/" className={`${buttonSecondary} mt-6`}>
@@ -142,7 +142,7 @@ export function DemoRequestForm() {
         not create a school account.
       </p>
 
-      <button type="submit" disabled={pending} className={`${buttonPrimary} w-full sm:w-auto`}>
+      <button type="submit" disabled={pending} className={`${buttonAccent} w-full sm:w-auto`}>
         {pending ? "Sending..." : "Request a pilot"}
       </button>
     </form>

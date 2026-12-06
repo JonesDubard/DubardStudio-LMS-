@@ -52,9 +52,9 @@ export function YearsPanel({ years }: { years: AcademicYear[] }) {
         <AddYearButton label="Add academic year" />
       </div>
       <ServerError message={actionError} />
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
-        <table className="w-full min-w-[36rem] text-sm [&_tbody_tr]:transition-colors [&_tbody_tr]:duration-150 [&_tbody_tr]:hover:bg-surface-muted">
-          <thead className="border-b border-line bg-surface text-left text-xs font-medium text-ink-secondary">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-card">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-4 py-3">Year</th>
               <th className="px-4 py-3">Start</th>
@@ -63,7 +63,7 @@ export function YearsPanel({ years }: { years: AcademicYear[] }) {
               <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {years.length === 0 ? (
               <tr>
                 <td className="px-4 py-6 text-sm text-ink-secondary" colSpan={5}>
@@ -72,12 +72,12 @@ export function YearsPanel({ years }: { years: AcademicYear[] }) {
               </tr>
             ) : (
               years.map((row) => (
-                <tr key={row.id}>
-                  <td className="px-4 py-3">{row.name}</td>
-                  <td className="px-4 py-3">{row.start_date}</td>
-                  <td className="px-4 py-3">{row.end_date}</td>
-                  <td className="px-4 py-3">{academicYearStatus(row)}</td>
-                  <td className="px-4 py-3">
+                <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
+                  <td className="px-4 py-4">{row.name}</td>
+                  <td className="px-4 py-4">{row.start_date}</td>
+                  <td className="px-4 py-4">{row.end_date}</td>
+                  <td className="px-4 py-4">{academicYearStatus(row)}</td>
+                  <td className="px-4 py-4">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"

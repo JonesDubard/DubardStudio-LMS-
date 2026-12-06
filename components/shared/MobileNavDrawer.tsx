@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { Menu, MoreHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -19,6 +19,7 @@ type MobileNavBarProps = {
   subtitle?: string;
   renderLogo: () => ReactNode;
   items: MobileNavItem[];
+  dockItems?: MobileNavItem[];
 };
 
 const itemClass =
@@ -27,12 +28,23 @@ const itemClass =
 const itemActiveClass =
   "flex min-h-11 w-full items-center gap-3 rounded-lg bg-brand-subtle px-3 py-2.5 text-sm font-semibold text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring";
 
-export function MobileNavBar({ title, subtitle, renderLogo, items }: MobileNavBarProps) {
+export function MobileNavBar({
+  title,
+  subtitle,
+  renderLogo,
+  items,
+  dockItems,
+}: MobileNavBarProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const dockButtonRef = useRef<HTMLButtonElement>(null);
+  const openedFromDock = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const dockHrefs = new Set(dockItems?.map((item) => item.href) ?? []);
+  const moreActive =
+    dockItems !== undefined && items.some((item) => item.active && !dockHrefs.has(item.href));
 
   useEffect(() => {
     setOpen(false);
@@ -53,7 +65,7 @@ export function MobileNavBar({ title, subtitle, renderLogo, items }: MobileNavBa
       if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
-        buttonRef.current?.focus();
+        (openedFromDock.current ? dockButtonRef.current : buttonRef.current)?.focus();
         return;
       }
       if (event.key !== "Tab") return;
@@ -81,7 +93,7 @@ export function MobileNavBar({ title, subtitle, renderLogo, items }: MobileNavBa
 
   function closeAndFocusButton() {
     setOpen(false);
-    buttonRef.current?.focus();
+    (openedFromDock.current ? dockButtonRef.current : buttonRef.current)?.focus();
   }
 
   return (
@@ -93,7 +105,10 @@ export function MobileNavBar({ title, subtitle, renderLogo, items }: MobileNavBa
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"
           aria-expanded={open}
           aria-controls={menuId}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => {
+            openedFromDock.current = false;
+            setOpen((value) => !value);
+          }}
         >
           {open ? (
             <X size={20} strokeWidth={1.75} aria-hidden />
@@ -108,6 +123,60 @@ export function MobileNavBar({ title, subtitle, renderLogo, items }: MobileNavBa
           {subtitle ? <p className="truncate text-xs text-ink-muted">{subtitle}</p> : null}
         </div>
       </header>
+
+      {dockItems ? (
+        <nav
+          aria-label="Teacher quick navigation"
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-dock backdrop-blur-md md:hidden"
+        >
+          <div className="mx-auto grid w-full grid-cols-5">
+            {dockItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring ${
+                    item.active ? "font-semibold text-brand-primary" : "text-ink-muted hover:text-ink"
+                  }`}
+                  aria-current={item.active ? "page" : undefined}
+                >
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                      item.active ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
+                    }`}
+                  >
+                    <Icon size={18} strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+            <button
+              ref={dockButtonRef}
+              type="button"
+              className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring ${
+                moreActive ? "font-semibold text-brand-primary" : "text-ink-muted hover:text-ink"
+              }`}
+              aria-expanded={open}
+              aria-controls={menuId}
+              onClick={() => {
+                openedFromDock.current = true;
+                setOpen((value) => !value);
+              }}
+            >
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                  moreActive ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
+                }`}
+              >
+                <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden />
+              </span>
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
+      ) : null}
 
       {open ? (
         <div className="fixed inset-0 z-40 md:hidden">
