@@ -4,6 +4,7 @@
  *            for submissions {id} is the student's own user id and the file
  *            name starts with the file id: {tenant_id}/submissions/{user_id}/{file_id}-{name}
  *            (the 0009 policies only allow that folder)
+ *            avatars (profile photos) use the same layout: {tenant_id}/avatars/{user_id}/{file_id}-{name}
  *   NF-03.2  the real type is read from the first bytes, not the file name
  *   NF-03.3  the size limit of each bucket is enforced
  *   NF-03.4  anything else is refused with a StorageError (code + plain message)
@@ -76,7 +77,7 @@ export const BUCKETS: Record<string, BucketRule> = {
 };
 
 /** {type} segment of the path: logos, lesson materials, submissions. */
-export const UPLOAD_TYPES = ["logos", "materials", "submissions"] as const;
+export const UPLOAD_TYPES = ["logos", "materials", "submissions", "avatars"] as const;
 export type UploadType = (typeof UPLOAD_TYPES)[number];
 
 export interface UploadTypeRule {
@@ -84,6 +85,8 @@ export interface UploadTypeRule {
   kinds: FileKind[];
   /** Roles (JWT app_roles) allowed to upload it. The storage policies still apply. */
   roles: string[];
+  /** Largest file for this type, when it is smaller than the bucket's own limit. */
+  maxBytes?: number;
 }
 
 /**
@@ -101,7 +104,20 @@ export const UPLOAD_TYPE_RULES: Record<UploadType, UploadTypeRule> = {
     kinds: ["pdf", "jpeg", "png", "webp", "doc", "docx"],
     roles: ["student"],
   },
+  // Profile photos: any signed-in role, images only, small. One folder per user (see 0009 and the avatars migration).
+  avatars: {
+    kinds: ["jpeg", "png", "webp"],
+    roles: ["school_admin", "teacher", "student", "parent"],
+    maxBytes: 2 * 1024 * 1024,
+  },
 };
+
+/** The size limit that applies: the type's own limit if it has one, never above the bucket's. */
+export function maxBytesFor(type: UploadType, bucket = "tenant-files"): number {
+  const bucketMax = BUCKETS[bucket]?.maxBytes ?? 0;
+  const own = UPLOAD_TYPE_RULES[type]?.maxBytes;
+  return own ? Math.min(own, bucketMax) : bucketMax;
+}
 
 /** Early, readable refusal when the caller's role can never upload this type. */
 export function assertMayUpload(type: UploadType, roles: string[]): void {
@@ -363,6 +379,7 @@ export async function checkFile(
   const allowedKinds = type
     ? rule.allowed.filter((k) => UPLOAD_TYPE_RULES[type].kinds.includes(k))
     : rule.allowed;
+  const limit = type ? maxBytesFor(type, bucket) : rule.maxBytes;
 
   // Size first, before reading a huge Blob into memory.
   const declaredSize = input instanceof Blob
@@ -371,12 +388,12 @@ export async function checkFile(
   if (declaredSize === 0) {
     throw new StorageError("empty_file", 400, "The file is empty.");
   }
-  if (declaredSize > rule.maxBytes) {
+  if (declaredSize > limit) {
     throw new StorageError(
       "file_too_large",
       413,
       `The file is ${megabytes(declaredSize)}. The limit is ${
-        megabytes(rule.maxBytes)
+        megabytes(limit)
       }.`,
     );
   }
@@ -471,8 +488,8 @@ export interface UploadOptions {
   id?: string;
   /**
    * The signed-in user's id, taken from the verified token (never from a header
-   * or the body). Required for submissions: it is the {id} folder in the path,
-   * because the 0009 policies only let a student write to their own folder.
+   * or the body). Required for submissions and avatars: it is the {id} folder in the
+   * path, because the policies only let a user write to their own folder.
    */
   userId?: string;
 }
@@ -492,21 +509,22 @@ export async function uploadFile(
   const bucket = opts.bucket ?? "tenant-files";
   const id = opts.id ?? crypto.randomUUID(); // stays as public.files.id
 
-  const isSubmission = opts.type === "submissions";
-  if (isSubmission && !(opts.userId && UUID_FORMAT.test(opts.userId))) {
+  // Submissions and avatars live in a folder named after the user (0009 and the avatars migration).
+  const perUser = opts.type === "submissions" || opts.type === "avatars";
+  if (perUser && !(opts.userId && UUID_FORMAT.test(opts.userId))) {
     throw new StorageError(
       "invalid_input",
       400,
-      "A submission needs the signed-in user's id.",
+      "This kind of upload needs the signed-in user's id.",
     );
   }
 
   const checked = await checkFile(opts.file, opts.fileName, bucket, opts.type);
 
-  // Submissions: {tenant}/submissions/{user id}/{file id}-{name}
+  // Submissions and avatars: {tenant}/{type}/{user id}/{file id}-{name}
   // Everything else: {tenant}/{type}/{file id}/{name}
-  const folderId = isSubmission ? opts.userId! : id;
-  const nameInPath = isSubmission
+  const folderId = perUser ? opts.userId! : id;
+  const nameInPath = perUser
     ? `${id}-${checked.fileName}`
     : checked.fileName;
   const path = buildStoragePath(opts.tenantId, opts.type, folderId, nameInPath);

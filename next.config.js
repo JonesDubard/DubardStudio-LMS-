@@ -5,6 +5,9 @@ const nextConfig = {
   // A package-lock.json exists in the parent folder. Pin tracing to this app.
   outputFileTracingRoot: path.join(__dirname),
   // Lets http://pilotschool.localhost:3000 reach the dev server.
+  experimental: {
+    serverActions: { bodySizeLimit: "3mb" },
+  },
   allowedDevOrigins: ["*.localhost"],
   images: {
     remotePatterns: [
