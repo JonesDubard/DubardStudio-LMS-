@@ -3,6 +3,7 @@
  * Do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getChildTermAttendance } from "@/lib/queries/attendance";
 
 type QueryError = { message: string };
 
@@ -33,6 +34,14 @@ export type ParentGrade = {
   feedback: string | null;
 };
 
+export type ParentAttendanceSummary = {
+  termName: string;
+  present: number;
+  absent: number;
+  late: number;
+  total: number;
+};
+
 export type ParentView = {
   greeting: string;
   children: ParentChild[];
@@ -40,6 +49,7 @@ export type ParentView = {
   upcoming: ParentAssignment[];
   overdue: ParentAssignment[];
   grades: ParentGrade[];
+  attendance: ParentAttendanceSummary | null;
 };
 
 type EnrollmentRow = {
@@ -467,13 +477,30 @@ export async function getParentView(
   const selected = pickChild(children, childId);
   const greeting = greetingFor(displayName, now);
   if (!selected) {
-    return { greeting, children, selected: null, upcoming: [], overdue: [], grades: [] };
+    return {
+      greeting,
+      children,
+      selected: null,
+      upcoming: [],
+      overdue: [],
+      grades: [],
+      attendance: null,
+    };
   }
 
-  const [{ upcoming, overdue }, grades] = await Promise.all([
+  const [{ upcoming, overdue }, grades, attendance] = await Promise.all([
     assignmentsFor(supabase, selected.id, now),
     gradesFor(supabase, selected.id),
+    getChildTermAttendance(supabase, selected.id),
   ]);
 
-  return { greeting, children, selected, upcoming, overdue, grades };
+  return {
+    greeting,
+    children,
+    selected,
+    upcoming,
+    overdue,
+    grades,
+    attendance,
+  };
 }

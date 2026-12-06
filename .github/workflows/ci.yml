@@ -24,7 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: 3.0.0
+          version: 3.5.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Apply all migrations to a fresh database
         run: supabase db start
       - name: School-safety check (tenant_id + RLS on every table)

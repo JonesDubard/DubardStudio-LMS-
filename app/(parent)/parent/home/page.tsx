@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { previewAnnouncements } from "@/lib/announcements/preview";
 import { getParentView } from "@/lib/queries/parent";
 import { createClient } from "@/lib/supabase/server";
+import { surfaceCard } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Parent Home",
@@ -35,6 +36,24 @@ export default async function ParentHomePage({
               selectedId={view.selected.id}
               basePath="/parent/home"
             />
+
+            <section className={`${surfaceCard} p-4`}>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+                Attendance
+                {view.attendance ? ` · ${view.attendance.termName}` : ""}
+              </p>
+              {view.attendance && view.attendance.total > 0 ? (
+                <p className="mt-2 text-sm font-semibold tracking-tight text-product-navy">
+                  Present: {view.attendance.present} | Absent:{" "}
+                  {view.attendance.absent} | Late: {view.attendance.late}
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-ink-secondary">
+                  No attendance recorded for this term.
+                </p>
+              )}
+            </section>
+
             <section className="space-y-3">
               <div>
                 <h2 className="text-sm font-semibold tracking-tight text-ink">
