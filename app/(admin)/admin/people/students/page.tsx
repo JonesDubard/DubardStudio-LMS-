@@ -4,9 +4,10 @@ import { BulkImportDialog } from "@/components/admin/BulkImportDialog";
 import { InvitePersonForm } from "@/components/admin/InvitePersonForm";
 import { PendingInvites } from "@/components/admin/PendingInvites";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
+import { UnassignPersonButton } from "@/components/admin/UnassignPersonButton";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { assignStudentClass } from "@/app/(admin)/admin/people/actions";
+import { assignStudentClass, removeStudentClass } from "@/app/(admin)/admin/people/actions";
 import { classDisplayName } from "@/lib/academic/labels";
 import { getClasses } from "@/lib/queries/academic";
 import { listPeople } from "@/lib/queries/people";
@@ -33,7 +34,7 @@ export default async function AdminStudentsPage() {
   const className = new Map(
     classes.map((row) => [row.id, classDisplayName(row.name, row.id, classNames)]),
   );
-  const classByStudent = new Map<string, string>();
+  const assignmentsByStudent = new Map<string, { id: string; label: string }[]>();
   if (yearResult.data) {
     const enrollmentResult = await supabase
       .from("enrollments")
@@ -45,10 +46,14 @@ export default async function AdminStudentsPage() {
       throw new Error(`enrollments: ${enrollmentResult.error.message}`);
     }
     for (const row of enrollmentResult.data ?? []) {
-      const name = className.get(row.class_id);
-      if (!name) continue;
-      const current = classByStudent.get(row.student_id);
-      classByStudent.set(row.student_id, current ? `${current}, ${name}` : name);
+      const label = className.get(row.class_id);
+      if (!label) continue;
+      const assigned = assignmentsByStudent.get(row.student_id) ?? [];
+      assigned.push({ id: row.class_id, label });
+      assignmentsByStudent.set(row.student_id, assigned);
+    }
+    for (const assigned of assignmentsByStudent.values()) {
+      assigned.sort((left, right) => left.label.localeCompare(right.label));
     }
   }
 
@@ -111,18 +116,28 @@ export default async function AdminStudentsPage() {
                 {student.name}
               </span>,
               student.email,
-              classByStudent.get(student.id) ?? "Not assigned",
+              (assignmentsByStudent.get(student.id) ?? [])
+                .map((row) => row.label)
+                .join(", ") || "Not assigned",
               <StatusBadge key="status" label={student.status.toUpperCase()} />,
-              <AssignPersonButton
-                key="action"
-                personId={student.id}
-                personName={student.name}
-                options={options}
-                fieldName="Class"
-                blockedMessage={blockedMessage}
-                isAssigned={classByStudent.has(student.id)}
-                assign={assignStudentClass}
-              />,
+              <span key="action" className="inline-flex flex-wrap items-center gap-2">
+                <AssignPersonButton
+                  personId={student.id}
+                  personName={student.name}
+                  options={options}
+                  fieldName="Class"
+                  blockedMessage={blockedMessage}
+                  isAssigned={(assignmentsByStudent.get(student.id)?.length ?? 0) > 0}
+                  assign={assignStudentClass}
+                />
+                <UnassignPersonButton
+                  personId={student.id}
+                  personName={student.name}
+                  assignments={assignmentsByStudent.get(student.id) ?? []}
+                  fieldName="Class"
+                  unassign={removeStudentClass}
+                />
+              </span>,
             ],
           }))}
         />

@@ -4,6 +4,7 @@ import { InvitePersonForm } from "@/components/admin/InvitePersonForm";
 import { ParentChildLinkPanel } from "@/components/admin/ParentChildLinkPanel";
 import { PendingInvites } from "@/components/admin/PendingInvites";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { listPeople } from "@/lib/queries/people";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
@@ -90,7 +91,10 @@ export default async function AdminParentsPage({
                           : "block p-5 hover:bg-surface-muted"
                       }
                     >
-                      <p className={active ? "font-semibold" : "font-medium"}>{parent.name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className={active ? "font-semibold" : "font-medium"}>{parent.name}</p>
+                        <StatusBadge label={parent.status.toUpperCase()} />
+                      </div>
                       <p className="mt-1 text-sm text-ink-secondary">{parent.email}</p>
                     </Link>
                   );

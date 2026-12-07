@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { AssignPersonButton } from "@/components/admin/AssignPersonButton";
 import { BulkImportDialog } from "@/components/admin/BulkImportDialog";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
+import { UnassignPersonButton } from "@/components/admin/UnassignPersonButton";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { assignTeacherClass } from "@/app/(admin)/admin/people/actions";
+import { assignTeacherClass, unassignTeacherClass } from "@/app/(admin)/admin/people/actions";
 import { classDisplayName } from "@/lib/academic/labels";
 import { getClasses, getSubjects } from "@/lib/queries/academic";
 import { listPeople } from "@/lib/queries/people";
@@ -69,12 +70,6 @@ export default async function AdminTeachersPage() {
   const className = new Map(
     classes.map((row) => [row.id, classDisplayName(row.name, row.id, classNames)]),
   );
-  const classNameByLink = new Map(
-    (linkResult.data ?? []).map((row) => [
-      row.id,
-      className.get(row.class_id) ?? "Class",
-    ]),
-  );
   const subjectName = new Map(subjects.map((row) => [row.id, row.name]));
   const linkLabel = new Map(
     (linkResult.data ?? []).map((row) => [
@@ -85,13 +80,16 @@ export default async function AdminTeachersPage() {
   const options = [...linkLabel.entries()]
     .map(([id, label]) => ({ id, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  const assignmentsByTeacher = new Map<string, Set<string>>();
+  const assignmentsByTeacher = new Map<string, { id: string; label: string }[]>();
   for (const row of assignmentResult.data ?? []) {
-    const assignedClass = classNameByLink.get(row.class_subject_id);
-    if (!assignedClass) continue;
-    const assignedClasses = assignmentsByTeacher.get(row.teacher_id) ?? new Set<string>();
-    assignedClasses.add(assignedClass);
-    assignmentsByTeacher.set(row.teacher_id, assignedClasses);
+    const label = linkLabel.get(row.class_subject_id);
+    if (!label) continue;
+    const assigned = assignmentsByTeacher.get(row.teacher_id) ?? [];
+    assigned.push({ id: row.class_subject_id, label });
+    assignmentsByTeacher.set(row.teacher_id, assigned);
+  }
+  for (const assigned of assignmentsByTeacher.values()) {
+    assigned.sort((left, right) => left.label.localeCompare(right.label));
   }
   const pending = invitationResult.data ?? [];
   const now = Date.now();
@@ -149,20 +147,28 @@ export default async function AdminTeachersPage() {
                   {teacher.name}
                 </span>,
                 teacher.email,
-                [...(assignmentsByTeacher.get(teacher.id) ?? [])]
-                  .sort((left, right) => left.localeCompare(right))
+                (assignmentsByTeacher.get(teacher.id) ?? [])
+                  .map((row) => row.label)
                   .join(", ") || "Not assigned",
                 <StatusBadge key="status" label={teacher.status.toUpperCase()} />,
-                <AssignPersonButton
-                  key="action"
-                  personId={teacher.id}
-                  personName={teacher.name}
-                  options={options}
-                  fieldName="Class and subject"
-                  blockedMessage={blockedMessage}
-                  isAssigned={(assignmentsByTeacher.get(teacher.id)?.size ?? 0) > 0}
-                  assign={assignTeacherClass}
-                />,
+                <span key="action" className="inline-flex flex-wrap items-center gap-2">
+                  <AssignPersonButton
+                    personId={teacher.id}
+                    personName={teacher.name}
+                    options={options}
+                    fieldName="Class and subject"
+                    blockedMessage={blockedMessage}
+                    isAssigned={(assignmentsByTeacher.get(teacher.id)?.length ?? 0) > 0}
+                    assign={assignTeacherClass}
+                  />
+                  <UnassignPersonButton
+                    personId={teacher.id}
+                    personName={teacher.name}
+                    assignments={assignmentsByTeacher.get(teacher.id) ?? []}
+                    fieldName="Class and subject"
+                    unassign={unassignTeacherClass}
+                  />
+                </span>,
               ],
             }))}
           />

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { alertError, buttonSecondary } from "@/lib/ui/styles";
 import { resendTeacherInvite } from "./actions";
 
 /** US-030: resend a pending teacher invite (same invitation, new link, 7 new days). */
@@ -25,19 +25,28 @@ export function ResendTeacherInviteButton({ invitationId }: { invitationId: stri
   }
 
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className="inline-flex max-w-[14rem] flex-col items-start gap-1">
       <button
         type="button"
         onClick={() => void onClick()}
         disabled={pending}
-        className={buttonSecondary}
+        className={`${buttonSecondary} whitespace-nowrap`}
       >
         {pending ? "Sending..." : "Resend"}
       </button>
       {message ? (
-        <span role="status" className={`text-xs ${message.ok ? "text-green-700" : "text-red-700"}`}>
-          {message.text}
-        </span>
+        message.ok ? (
+          <span
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs leading-snug text-emerald-700"
+          >
+            {message.text}
+          </span>
+        ) : (
+          <span role="alert" className={`${alertError} text-xs leading-snug`}>
+            {message.text}
+          </span>
+        )
       ) : null}
     </span>
   );

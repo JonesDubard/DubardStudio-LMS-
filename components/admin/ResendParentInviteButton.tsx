@@ -2,42 +2,51 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { alertError, buttonSecondary } from "@/lib/ui/styles";
 import { resendParentInvite } from "@/app/(admin)/admin/people/teachers/actions";
 
 export function ResendParentInviteButton({ invitationId }: { invitationId: string }) {
-    const router = useRouter();
-    const [pending, setPending] = useState(false);
-    const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-    async function onClick() {
-        setPending(true);
-        setMessage(null);
-        const result = await resendParentInvite(invitationId);
-        setPending(false);
-        setMessage(
-            result.ok
-                ? { ok: true, text: result.notice ?? "Invite sent again." }
-                : { ok: false, text: result.error },
-        );
-        if (result.ok) router.refresh();
-    }
-
-    return (
-        <span className="inline-flex max-w-[14rem] flex-col items-start gap-1">
-            <button
-                type="button"
-                onClick={() => void onClick()}
-                disabled={pending}
-                className={`${buttonSecondary} whitespace-nowrap`}
-            >
-                {pending ? "Sending..." : "Resend"}
-            </button>
-            {message ? (
-                <span role="status" className={`text-xs leading-snug ${message.ok ? "text-green-700" : "text-red-700"}`}>
-                    {message.text}
-                </span>
-            ) : null}
-        </span>
+  async function onClick() {
+    setPending(true);
+    setMessage(null);
+    const result = await resendParentInvite(invitationId);
+    setPending(false);
+    setMessage(
+      result.ok
+        ? { ok: true, text: result.notice ?? "Invite sent again." }
+        : { ok: false, text: result.error },
     );
+    if (result.ok) router.refresh();
+  }
+
+  return (
+    <span className="inline-flex max-w-[14rem] flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void onClick()}
+        disabled={pending}
+        className={`${buttonSecondary} whitespace-nowrap`}
+      >
+        {pending ? "Sending..." : "Resend"}
+      </button>
+      {message ? (
+        message.ok ? (
+          <span
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs leading-snug text-emerald-700"
+          >
+            {message.text}
+          </span>
+        ) : (
+          <span role="alert" className={`${alertError} text-xs leading-snug`}>
+            {message.text}
+          </span>
+        )
+      ) : null}
+    </span>
+  );
 }

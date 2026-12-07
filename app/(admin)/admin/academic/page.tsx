@@ -69,10 +69,25 @@ export default async function AdminAcademicPage() {
     getSubjects(supabase),
   ]);
   const currentYear = years.find((year) => year.is_current) ?? null;
-  const [terms, linkGroups] = await Promise.all([
+  const [terms, linkGroups, enrollmentResult] = await Promise.all([
     currentYear ? getTerms(supabase, currentYear.id) : Promise.resolve([]),
     Promise.all(classes.map((row) => getClassSubjects(supabase, row.id))),
+    currentYear
+      ? supabase
+          .from("enrollments")
+          .select("class_id")
+          .eq("academic_year_id", currentYear.id)
+          .eq("status", "active")
+          .returns<{ class_id: string }[]>()
+      : Promise.resolve({ data: [] as { class_id: string }[], error: null }),
   ]);
+  if (enrollmentResult.error) {
+    throw new Error(`enrollments: ${enrollmentResult.error.message}`);
+  }
+  const studentCountByClass = new Map<string, number>();
+  for (const row of enrollmentResult.data ?? []) {
+    studentCountByClass.set(row.class_id, (studentCountByClass.get(row.class_id) ?? 0) + 1);
+  }
   const classesBySubject = classNamesBySubjectId(classes, linkGroups.flat());
   const filled = {
     years: years.length > 0,
@@ -216,7 +231,7 @@ export default async function AdminAcademicPage() {
                   classes.map((row) => (
                     <tr key={row.id} className="border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50">
                       <td className="px-4 py-4">{row.name}</td>
-                      <td className="px-4 py-4">—</td>
+                      <td className="px-4 py-4">{studentCountByClass.get(row.id) ?? 0}</td>
                     </tr>
                   ))
                 )}
