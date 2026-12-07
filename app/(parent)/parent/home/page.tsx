@@ -5,7 +5,7 @@ import { AssignmentCards, GradeCards } from "@/components/parent/ParentCards";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { previewAnnouncements } from "@/lib/announcements/preview";
+import { getAnnouncements } from "@/lib/queries/announcements";
 import { getParentView } from "@/lib/queries/parent";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
@@ -21,7 +21,10 @@ export default async function ParentHomePage({
 }) {
   const { child } = await searchParams;
   const supabase = await createClient();
-  const view = await getParentView(supabase, child);
+  const [view, announcements] = await Promise.all([
+    getParentView(supabase, child),
+    getAnnouncements(supabase, { role: "parent", limit: 3 }),
+  ]);
 
   return (
     <>
@@ -55,20 +58,23 @@ export default async function ParentHomePage({
             </section>
 
             <section className="space-y-3">
-              <div>
-                <h2 className="text-sm font-semibold tracking-tight text-ink">
-                  Notices &amp; Due Dates
-                </h2>
-                <p className="mt-1 text-[10px] text-ink-muted">Sample notices</p>
-              </div>
-              <div className="grid grid-cols-1 gap-3">
-                {previewAnnouncements.slice(0, 3).map((announcement) => (
-                  <AnnouncementCard
-                    key={announcement.category}
-                    {...announcement}
-                  />
-                ))}
-              </div>
+              <h2 className="text-sm font-semibold tracking-tight text-ink">
+                Notices &amp; Due Dates
+              </h2>
+              {announcements.length === 0 ? (
+                <p className="text-sm text-ink-secondary">No notices yet.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3">
+                  {announcements.map((announcement) => (
+                    <AnnouncementCard
+                      key={announcement.id}
+                      category={announcement.category}
+                      title={announcement.title}
+                      description={announcement.description}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
             <section className="space-y-3">
               <h2 className="text-sm font-semibold tracking-tight text-ink">Upcoming</h2>

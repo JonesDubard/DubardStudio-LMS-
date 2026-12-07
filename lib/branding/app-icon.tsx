@@ -4,12 +4,26 @@ import { readShellBrand } from "@/lib/branding/shell";
 export const PRODUCT_NAVY = "#002147";
 export const EMERALD = "#50C878";
 
+const OG_SAFE_IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/gif",
+]);
+
 async function logoDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) return null;
+    const contentType = (
+      response.headers.get("content-type") || "image/png"
+    )
+      .split(";")[0]
+      ?.trim()
+      .toLowerCase();
+    // next/og (Satori) cannot embed WebP; unsupported types crash with "u2 is not iterable".
+    if (!contentType || !OG_SAFE_IMAGE_TYPES.has(contentType)) return null;
     const buffer = await response.arrayBuffer();
-    const contentType = response.headers.get("content-type") || "image/png";
     return `data:${contentType};base64,${Buffer.from(buffer).toString("base64")}`;
   } catch {
     return null;

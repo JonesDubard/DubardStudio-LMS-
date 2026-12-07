@@ -1,32 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { createAnnouncement } from "@/app/(admin)/admin/announcements/actions";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/shared/Input";
 import { Textarea } from "@/components/shared/Textarea";
-import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
+import {
+  alertError,
+  buttonPrimary,
+  buttonSecondary,
+  fieldControl,
+} from "@/lib/ui/styles";
 
 export function CreateAnnouncementModal() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && !pending) setOpen(false);
     }
 
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, pending]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+    const result = await createAnnouncement(new FormData(event.currentTarget));
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setOpen(false);
+    router.refresh();
+  }
 
   return (
     <>
       <button
         type="button"
         className={`${buttonPrimary} shrink-0`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
       >
         Create announcement
       </button>
@@ -35,7 +62,7 @@ export function CreateAnnouncementModal() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
+            if (event.target === event.currentTarget && !pending) setOpen(false);
           }}
         >
           <section
@@ -58,24 +85,26 @@ export function CreateAnnouncementModal() {
               </div>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  if (!pending) setOpen(false);
+                }}
                 className={`${buttonSecondary} min-h-10 px-2.5`}
                 aria-label="Close announcement dialog"
+                disabled={pending}
               >
                 <X size={18} aria-hidden />
               </button>
             </div>
 
-            <form
-              className="mt-5 space-y-4"
-              onSubmit={(event) => event.preventDefault()}
-            >
+            <form className="mt-5 space-y-4" onSubmit={onSubmit}>
               <FormField id="announcement-title" label="Title">
                 <Input
                   id="announcement-title"
                   name="title"
                   placeholder="e.g. General Assembly"
                   autoFocus
+                  required
+                  disabled={pending}
                 />
               </FormField>
               <FormField id="announcement-message" label="Message">
@@ -84,16 +113,38 @@ export function CreateAnnouncementModal() {
                   name="message"
                   placeholder="Write your announcement..."
                   rows={5}
+                  required
+                  disabled={pending}
                 />
               </FormField>
+              <FormField id="announcement-audience" label="Audience">
+                <select
+                  id="announcement-audience"
+                  name="audience"
+                  className={fieldControl}
+                  defaultValue="all"
+                  disabled={pending}
+                >
+                  <option value="all">All School</option>
+                  <option value="teachers">Teachers</option>
+                  <option value="students">Students</option>
+                  <option value="parents">Parents</option>
+                </select>
+              </FormField>
 
-              <p role="status" className="text-sm leading-5 text-ink-secondary">
-                Publishing is unavailable in this preview because announcement
-                storage and its server action are not yet implemented.
-              </p>
+              {error ? (
+                <p role="alert" className={alertError}>
+                  {error}
+                </p>
+              ) : null}
+
               <div className="flex justify-end">
-                <button type="submit" disabled className={buttonPrimary}>
-                  Publish announcement
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className={buttonPrimary}
+                >
+                  {pending ? "Publishing…" : "Publish announcement"}
                 </button>
               </div>
             </form>

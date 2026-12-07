@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CreateAnnouncementModal } from "@/components/admin/CreateAnnouncementModal";
+import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
 import { readShellBrand } from "@/lib/branding/shell";
 import {
@@ -16,6 +17,7 @@ import {
   getSubjects,
   getTerms,
 } from "@/lib/queries/academic";
+import { getAnnouncements } from "@/lib/queries/announcements";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
 
@@ -62,10 +64,11 @@ const areas: {
 export default async function AdminDashboardPage() {
   const brand = await readShellBrand();
   const supabase = await createClient();
-  const [years, classes, subjects] = await Promise.all([
+  const [years, classes, subjects, announcements] = await Promise.all([
     getAcademicYears(supabase),
     getClasses(supabase),
     getSubjects(supabase),
+    getAnnouncements(supabase, { role: "school_admin", limit: 8 }),
   ]);
   const currentYear = years.find((year) => year.is_current) ?? null;
   const terms = currentYear ? await getTerms(supabase, currentYear.id) : [];
@@ -100,6 +103,27 @@ export default async function AdminDashboardPage() {
       </header>
 
       <div className="space-y-8 p-4 lg:p-8">
+        <section>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Notices</h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Latest announcements for the school.
+          </p>
+          {announcements.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-secondary">No notices yet.</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {announcements.map((announcement) => (
+                <AnnouncementCard
+                  key={announcement.id}
+                  category={announcement.category}
+                  title={announcement.title}
+                  description={announcement.description}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
         <section>
           <h2 className="text-lg font-semibold tracking-tight text-ink">School setup</h2>
           <p className="mt-1 text-sm text-ink-secondary">

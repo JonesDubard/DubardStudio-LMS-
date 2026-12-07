@@ -3,10 +3,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CheckCheck, ClipboardList, Inbox } from "lucide-react";
 import { ClassCard } from "@/components/teacher/ClassCard";
+import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { DataTable } from "@/components/shared/DataTable";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { getAnnouncements } from "@/lib/queries/announcements";
 import {
   AssessmentDueDate,
   AssessmentStatusBadge,
@@ -15,6 +17,7 @@ import {
   assessmentUrgencyCardClass,
   getAssessmentUrgency,
 } from "@/components/teacher/AssessmentIndicators";
+import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import {
   getRosterForGradeEntry,
   getTeacherAssessments,
@@ -28,7 +31,7 @@ import {
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
 import type { AssessmentStatus, AssessmentType } from "@/lib/types/assessments";
-import type { LessonStatus, TeacherCourse } from "@/lib/types/lessons";
+import type { TeacherCourse } from "@/lib/types/lessons";
 import { buttonSecondary, surfaceCard } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
@@ -36,12 +39,6 @@ export const metadata: Metadata = {
 };
 
 const ASSESSMENT_CAP = 8;
-
-function statusLabel(status: LessonStatus | AssessmentStatus): string {
-  if (status === "published") return "PUBLISHED";
-  if (status === "archived") return "ARCHIVED";
-  return "DRAFT";
-}
 
 function formatUpdated(value: string): string {
   const date = new Date(value);
@@ -213,9 +210,10 @@ export default async function TeacherHomePage() {
   const assignedClassNames = [
     ...new Set(courses.map((course) => course.class_name)),
   ];
-  const [recentLessons, assessments] = await Promise.all([
+  const [recentLessons, assessments, announcements] = await Promise.all([
     getTeacherLessons(supabase, { teacherId, limit: 5 }),
     recentAssessments(supabase, courses),
+    getAnnouncements(supabase, { role: "teacher", limit: 3 }),
   ]);
   const publishedAssessments = assessments.filter(
     (assessment) => assessment.status === "published",
@@ -274,6 +272,27 @@ export default async function TeacherHomePage() {
       </header>
 
       <div className="space-y-8 p-4 lg:p-8">
+        <section>
+          <SectionHeading
+            title="Notices"
+            description="Announcements for teachers and the whole school."
+          />
+          {announcements.length === 0 ? (
+            <p className="text-sm text-ink-secondary">No notices yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {announcements.map((announcement) => (
+                <AnnouncementCard
+                  key={announcement.id}
+                  category={announcement.category}
+                  title={announcement.title}
+                  description={announcement.description}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
         <section>
           <SectionHeading
             title="My Classes"
@@ -374,7 +393,7 @@ export default async function TeacherHomePage() {
                       >
                         {lesson.title}
                       </Link>
-                      <StatusBadge label={statusLabel(lesson.status)} />
+                      <TeacherStatusBadge status={lesson.status} />
                     </div>
                     <p className="mt-2 text-sm text-ink-secondary">
                       {lesson.class_name} · {lesson.subject_name}
@@ -405,7 +424,7 @@ export default async function TeacherHomePage() {
                       lesson.class_name,
                       lesson.subject_name,
                       formatUpdated(lesson.updated_at),
-                      <StatusBadge key="status" label={statusLabel(lesson.status)} />,
+                      <TeacherStatusBadge key="status" status={lesson.status} />,
                     ],
                   }))}
                 />
@@ -436,7 +455,7 @@ export default async function TeacherHomePage() {
                       >
                         {assessment.title}
                       </Link>
-                      <StatusBadge label={statusLabel(assessment.status)} />
+                      <TeacherStatusBadge status={assessment.status} />
                     </div>
                     <p className="mt-2 text-sm text-ink-secondary">
                       {assessment.className} · {assessment.subjectName}
@@ -467,7 +486,7 @@ export default async function TeacherHomePage() {
                       assessment.className,
                       assessment.subjectName,
                       formatDue(assessment.dueDate),
-                      <StatusBadge key="status" label={statusLabel(assessment.status)} />,
+                      <TeacherStatusBadge key="status" status={assessment.status} />,
                     ],
                   }))}
                 />

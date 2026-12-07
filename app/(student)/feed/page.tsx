@@ -7,8 +7,8 @@ import { FeedCard } from "@/components/student/FeedCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PrimaryButton } from "@/components/shared/PrimaryButton";
+import { getAnnouncements } from "@/lib/queries/announcements";
 import { getStudentFeed, type StudentFeedItem } from "@/lib/queries/student";
-import { previewAnnouncements } from "@/lib/announcements/preview";
 import { createClient } from "@/lib/supabase/server";
 import { buttonPrimary } from "@/lib/ui/styles";
 
@@ -123,7 +123,10 @@ function renderItem(item: StudentFeedItem, now: Date) {
 
 export default async function StudentFeedPage() {
   const supabase = await createClient();
-  const feed = await getStudentFeed(supabase);
+  const [feed, announcements] = await Promise.all([
+    getStudentFeed(supabase),
+    getAnnouncements(supabase, { role: "student", limit: 5 }),
+  ]);
   const now = new Date();
   const assignments = feed.items.filter((item) => item.kind === "assignment");
   const lessons = feed.items.filter((item) => item.kind === "lesson");
@@ -174,12 +177,20 @@ export default async function StudentFeedPage() {
 
         <div className="lg:col-start-2 lg:row-start-2">
           <FeedSection title="Notices & Due Dates">
-            <p className="text-[10px] text-ink-muted">Sample notices</p>
-            <div className="grid grid-cols-1 gap-3">
-              {previewAnnouncements.map((announcement) => (
-                <AnnouncementCard key={announcement.category} {...announcement} />
-              ))}
-            </div>
+            {announcements.length === 0 ? (
+              <p className="text-sm text-ink-secondary">No notices yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {announcements.map((announcement) => (
+                  <AnnouncementCard
+                    key={announcement.id}
+                    category={announcement.category}
+                    title={announcement.title}
+                    description={announcement.description}
+                  />
+                ))}
+              </div>
+            )}
           </FeedSection>
         </div>
       </main>

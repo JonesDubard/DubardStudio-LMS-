@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LessonEditorForm } from "@/components/teacher/LessonEditorForm";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 import {
   getLessonById,
@@ -10,7 +10,6 @@ import {
 } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
-import type { LessonStatus } from "@/lib/types/lessons";
 
 export const metadata: Metadata = {
   title: "Lesson",
@@ -19,12 +18,6 @@ export const metadata: Metadata = {
 type LessonPageProps = {
   params: Promise<{ lessonId: string }>;
 };
-
-function statusLabel(status: LessonStatus): string {
-  if (status === "published") return "PUBLISHED";
-  if (status === "archived") return "ARCHIVED";
-  return "DRAFT";
-}
 
 export default async function LessonPage({ params }: LessonPageProps) {
   const { lessonId } = await params;
@@ -74,7 +67,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               </Link>
             ) : null}
             {course && lesson ? (
-              <StatusBadge label={statusLabel(lesson.status)} />
+              <TeacherStatusBadge status={lesson.status} />
             ) : null}
           </div>
         </div>
