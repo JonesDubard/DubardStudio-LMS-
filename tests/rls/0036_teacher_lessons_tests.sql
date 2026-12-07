@@ -550,7 +550,7 @@ SELECT rls_test.is('the paging has the page size and the next cursor, nothing el
   (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(public.my_lessons() -> 'paging') k), 'next_cursor,page_size');
 SELECT rls_test.is('each lesson has the fields a list needs',
   (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(public.my_lessons(p_page_size => 1) -> 'lessons' -> 0) k),
-  'class_id,class_name,course_id,course_name,created_at,description,id,published_at,status,subject_id,subject_name,term_id,term_name,title,updated_at');
+  'class_id,class_name,course_id,course_name,created_at,description,id,is_reusable,published_at,status,subject_id,subject_name,term_id,term_name,title,updated_at');
 
 SELECT rls_test.is('without filters: my lessons only, newest first, equal times in a fixed order',
   rls_test.names(public.my_lessons()),
