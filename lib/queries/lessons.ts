@@ -207,7 +207,7 @@ function matchingCourses(
   });
 }
 
-type LessonListRow = {
+export type LessonListRow = {
   id: string;
   title: string;
   status: string;
@@ -218,7 +218,52 @@ type LessonListRow = {
 
 type MyLessonsResponse = {
   lessons: LessonListRow[];
+  paging?: { page_size: number; next_cursor: string | null };
 };
+
+/** my_lessons() returns at most 100 per call (NF-13); the list pages follow the cursor. */
+const MY_LESSONS_PAGE = 100;
+/** Safety stop: 50 pages of 100. A teacher with more lessons than this sees the newest 5,000. */
+const MY_LESSONS_MAX_PAGES = 50;
+
+/**
+ * Every lesson my_lessons() returns for these filters, following next_cursor page by page,
+ * until `limit` matching rows are collected (when a limit is given) or there are no more pages.
+ * `keep` drops rows the caller does not want (other courses, reusable or not) before counting.
+ */
+export async function fetchMyLessons(
+  supabase: Pick<SupabaseClient, "rpc">,
+  filters: Pick<LessonListFilters, "classId" | "subjectId" | "termId" | "status" | "limit">,
+  keep: (row: LessonListRow) => boolean = () => true,
+): Promise<LessonListRow[]> {
+  const wanted = filters.limit && filters.limit > 0 ? filters.limit : Infinity;
+  const rows: LessonListRow[] = [];
+  let cursor: string | null = null;
+
+  for (let page = 0; page < MY_LESSONS_MAX_PAGES; page += 1) {
+    const { data, error } = await supabase.rpc("my_lessons", {
+      p_class_id: filters.classId ?? null,
+      p_subject_id: filters.subjectId ?? null,
+      p_term_id: filters.termId ?? null,
+      p_status: filters.status ?? null,
+      p_page_size: MY_LESSONS_PAGE,
+      p_cursor: cursor,
+    });
+    if (error) throw new Error(`my_lessons: ${error.message}`);
+
+    const response = data as MyLessonsResponse | null;
+    for (const row of response?.lessons ?? []) {
+      if (!keep(row)) continue;
+      rows.push(row);
+      if (rows.length >= wanted) return rows;
+    }
+
+    cursor = response?.paging?.next_cursor ?? null;
+    if (!cursor) break;
+  }
+
+  return rows;
+}
 
 export async function getTeacherLessons(
   supabase: SupabaseClient,
@@ -233,47 +278,31 @@ export async function getTeacherLessons(
 
   const courseById = new Map(courses.map((course) => [course.id, course]));
 
-  const { data, error } = await supabase.rpc("my_lessons", {
-    p_class_id: filters.classId ?? null,
-    p_subject_id: filters.subjectId ?? null,
-    p_term_id: filters.termId ?? null,
-    p_status: filters.status ?? null,
-    p_page_size: filters.limit ?? 20,
-    p_cursor: null,
+  const lessons = await fetchMyLessons(supabase, filters, (row) => {
+    if (!courseById.has(row.course_id)) return false;
+    if (filters.isReusable === undefined) return true;
+    return row.is_reusable === filters.isReusable;
   });
 
-  if (error) {
-    throw new Error(`my_lessons: ${error.message}`);
-  }
+  return lessons.map((row) => {
+    const course = courseById.get(row.course_id);
 
-  const response = data as MyLessonsResponse | null;
-  const lessons = response?.lessons ?? [];
+    if (!course) {
+      throw new Error(
+        `lessons: course ${row.course_id} was not in the teacher's courses`,
+      );
+    }
 
-  return lessons
-    .filter((row) => courseById.has(row.course_id))
-    .filter((row) => {
-      if (filters.isReusable === undefined) return true;
-      return row.is_reusable === filters.isReusable;
-    })
-    .map((row) => {
-      const course = courseById.get(row.course_id);
-
-      if (!course) {
-        throw new Error(
-          `lessons: course ${row.course_id} was not in the teacher's courses`,
-        );
-      }
-
-      return {
-        id: row.id,
-        title: row.title,
-        status: lessonStatus(row.status),
-        course_name: course.name,
-        class_name: course.class_name,
-        subject_name: course.subject_name,
-        updated_at: row.updated_at,
-      };
-    });
+    return {
+      id: row.id,
+      title: row.title,
+      status: lessonStatus(row.status),
+      course_name: course.name,
+      class_name: course.class_name,
+      subject_name: course.subject_name,
+      updated_at: row.updated_at,
+    };
+  });
 }
 
 const UUID_PATTERN =

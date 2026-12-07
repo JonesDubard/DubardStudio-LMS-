@@ -4,11 +4,16 @@ const path = require("path");
 const nextConfig = {
   // A package-lock.json exists in the parent folder. Pin tracing to this app.
   outputFileTracingRoot: path.join(__dirname),
-  // Lets http://pilotschool.localhost:3000 reach the dev server.
+  // Profile photos (2 MB) go through a server action; the default limit is 1 MB.
   experimental: {
     serverActions: { bodySizeLimit: "3mb" },
   },
+  // Lets http://pilotschool.localhost:3000 reach the dev server.
   allowedDevOrigins: ["*.localhost"],
+  // Sentry in the browser reads NEXT_PUBLIC_SENTRY_DSN. Vercel has SENTRY_DSN, so copy it over.
+  env: {
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || "",
+  },
   images: {
     remotePatterns: [
       {

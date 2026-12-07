@@ -1,19 +1,7 @@
-// This file configures the initialization of Sentry on the server.
-// The config you add here will be used whenever the server handles a request.
-// https://docs.sentry.io/platforms/javascript/guides/nextjs/
+// Sentry for the server side of the website. The settings, and the privacy rules,
+// live in lib/monitoring/sentry.ts. Off unless SENTRY_DSN (or NEXT_PUBLIC_SENTRY_DSN) is set.
 
 import * as Sentry from "@sentry/nextjs";
+import { sentryOptions } from "./lib/monitoring/sentry";
 
-Sentry.init({
-  dsn: "https://911f5f5ba88e055964fbbee46503b90d@o4512554319413248.ingest.de.sentry.io/4512554350018640",
-
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
-
-  dataCollection: {
-    // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
-    // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
-    // userInfo: false,
-    // httpBodies: [],
-  },
-});
+Sentry.init(sentryOptions());
