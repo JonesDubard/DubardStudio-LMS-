@@ -2,14 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { resolveTenantSubdomain } from "../../lib/tenant/resolve";
 
 describe("resolveTenantSubdomain", () => {
-  const original = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
+  const saved = { ...process.env };
 
   afterEach(() => {
-    if (original === undefined) {
-      delete process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-    } else {
-      process.env.NEXT_PUBLIC_ROOT_DOMAIN = original;
-    }
+    process.env = { ...saved };
   });
 
   it("returns null for the configured root domain", () => {
@@ -30,12 +26,28 @@ describe("resolveTenantSubdomain", () => {
     expect(resolveTenantSubdomain("PILOTSCHOOL.ourlms.com")).toBe("pilotschool");
   });
 
-  it("strips a staging- prefix before returning the tenant slug", () => {
+  it("on a Vercel preview, strips a staging- prefix before returning the tenant slug", () => {
     process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ourlms.com";
+    process.env.VERCEL_ENV = "preview";
     expect(resolveTenantSubdomain("staging-pilot1.ourlms.com")).toBe("pilot1");
     expect(resolveTenantSubdomain("staging-pilot1.localhost")).toBe("pilot1");
     expect(resolveTenantSubdomain("STAGING-PILOT1.ourlms.com")).toBe("pilot1");
     expect(resolveTenantSubdomain("staging-.ourlms.com")).toBeNull();
+  });
+
+  it("on the live site, keeps a subdomain that starts with staging-", () => {
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ourlms.com";
+    process.env.VERCEL_ENV = "production";
+    expect(resolveTenantSubdomain("staging-academy.ourlms.com")).toBe("staging-academy");
+    delete process.env.VERCEL_ENV;
+    delete process.env.NEXT_PUBLIC_VERCEL_ENV;
+    expect(resolveTenantSubdomain("staging-academy.ourlms.com")).toBe("staging-academy");
+  });
+
+  it("strips staging- on localhost, for local work", () => {
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN = "ourlms.com";
+    delete process.env.VERCEL_ENV;
+    expect(resolveTenantSubdomain("staging-pilot1.localhost")).toBe("pilot1");
   });
 
   it("resolves a localhost subdomain for local development", () => {
