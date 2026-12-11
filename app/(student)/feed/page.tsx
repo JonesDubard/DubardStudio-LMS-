@@ -121,10 +121,15 @@ function renderItem(item: StudentFeedItem, now: Date) {
   );
 }
 
-export default async function StudentFeedPage() {
+export default async function StudentFeedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string }>;
+}) {
+  const { cursor } = await searchParams;
   const supabase = await createClient();
   const [feed, announcements] = await Promise.all([
-    getStudentFeed(supabase),
+    getStudentFeed(supabase, cursor || null),
     getAnnouncements(supabase, { role: "student", limit: 5 }),
   ]);
   const now = new Date();
@@ -170,9 +175,26 @@ export default async function StudentFeedPage() {
             </div>
           )}
 
-          <p className="text-xs text-ink-muted">
-            {feed.recentlyViewedLabel} · No lessons viewed yet.
-          </p>
+          {feed.nextCursor || cursor ? (
+            <nav className="flex flex-wrap gap-3" aria-label="More lessons">
+              {feed.nextCursor ? (
+                <Link
+                  href={`/feed?cursor=${encodeURIComponent(feed.nextCursor)}`}
+                  className={`${buttonPrimary} w-full md:w-auto`}
+                >
+                  Older lessons
+                </Link>
+              ) : null}
+              {cursor ? (
+                <Link
+                  href="/feed"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-secondary underline-offset-4 hover:underline"
+                >
+                  Back to latest
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </div>
 
         <div className="lg:col-start-2 lg:row-start-2">
