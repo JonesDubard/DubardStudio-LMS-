@@ -88,7 +88,7 @@ INSERT INTO auth.users (
   '{"provider":"email","providers":["email"]}'::jsonb,
   '{"full_name":"Plato Platform"}'::jsonb, now(), now(),
   '', '', '', '', '', '', '', ''
-) ON CONFLICT DO NOTHING;
+) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
 VALUES (
@@ -96,7 +96,7 @@ VALUES (
   jsonb_build_object('sub', 'a0000000-0000-4000-8000-000000000001', 'email', 'platform@liberia-lms.test',
                      'email_verified', true, 'phone_verified', false),
   now(), now(), now()
-) ON CONFLICT DO NOTHING;
+) ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Schools (tenants)
@@ -111,11 +111,11 @@ SELECT s.tenant_id, s.name, s.subdomain, 'active', 'lms',
        u.full_name, u.email, 'pilot', 'complete'
 FROM seed_schools s
 JOIN seed_users u ON u.slug = s.slug AND u.role = 'school_admin'
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.platform_admins (id, full_name, email, is_active)
 VALUES ('a0000000-0000-4000-8000-000000000001', 'Plato Platform', 'platform@liberia-lms.test', true)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Logins: auth.users + auth.identities
@@ -134,7 +134,7 @@ SELECT '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authentic
        jsonb_build_object('full_name', u.full_name), now(), now(),
        '', '', '', '', '', '', '', ''
 FROM seed_users u
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
 SELECT gen_random_uuid(), u.id, u.id::text, 'email',
@@ -142,7 +142,7 @@ SELECT gen_random_uuid(), u.id, u.id::text, 'email',
                           'email_verified', true, 'phone_verified', false),
        now(), now(), now()
 FROM seed_users u
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- People: profiles + memberships (the role lives in memberships since 0005)
@@ -151,12 +151,12 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.profiles (id, tenant_id, full_name, email, phone, student_number)
 SELECT u.id, s.tenant_id, u.full_name, u.email, u.phone, u.student_number
 FROM seed_users u JOIN seed_schools s ON s.slug = u.slug
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.memberships (tenant_id, profile_id, role)
 SELECT s.tenant_id, u.id, u.role
 FROM seed_users u JOIN seed_schools s ON s.slug = u.slug
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Academic structure: year, three terms (Term 1 is current), class, subject,
@@ -166,7 +166,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.academic_years (id, tenant_id, name, start_date, end_date, is_current)
 SELECT md5(s.slug || ':year')::uuid, s.tenant_id, '2026/2027', DATE '2026-09-01', DATE '2027-07-31', true
 FROM seed_schools s
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.terms (id, tenant_id, academic_year_id, name, sequence, start_date, end_date, is_current)
 SELECT md5(s.slug || ':term:' || t.seq)::uuid, s.tenant_id, md5(s.slug || ':year')::uuid,
@@ -177,23 +177,23 @@ CROSS JOIN (VALUES
   (2, 'Term 2', DATE '2027-01-04', DATE '2027-04-09', false),
   (3, 'Term 3', DATE '2027-04-26', DATE '2027-07-31', false)
 ) AS t(seq, name, starts, ends, is_current)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.classes (id, tenant_id, name, grade_level)
 SELECT md5(s.slug || ':class')::uuid, s.tenant_id, s.class_name, s.grade_level
 FROM seed_schools s
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.subjects (id, tenant_id, name)
 SELECT md5(s.slug || ':subject')::uuid, s.tenant_id, s.subject_name
 FROM seed_schools s
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.class_subjects (id, tenant_id, class_id, subject_id)
 SELECT md5(s.slug || ':class_subject')::uuid, s.tenant_id,
        md5(s.slug || ':class')::uuid, md5(s.slug || ':subject')::uuid
 FROM seed_schools s
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Course (class-subject in Term 1), gradebook categories, lessons, materials
@@ -204,7 +204,7 @@ SELECT md5(s.slug || ':course')::uuid, s.tenant_id, md5(s.slug || ':class_subjec
        md5(s.slug || ':term:1')::uuid, s.subject_name || ' (Term 1)',
        'Seeded course for local development and isolation tests', 'published'
 FROM seed_schools s
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.gradebook_categories (id, tenant_id, course_id, name, weight, display_order)
 SELECT md5(s.slug || ':category:' || c.name)::uuid, s.tenant_id, md5(s.slug || ':course')::uuid,
@@ -212,7 +212,7 @@ SELECT md5(s.slug || ':category:' || c.name)::uuid, s.tenant_id, md5(s.slug || '
 FROM seed_schools s
 CROSS JOIN (VALUES ('Quizzes', 20::numeric, 1), ('Tests', 30::numeric, 2), ('Exams', 50::numeric, 3))
   AS c(name, weight, display_order)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- Two published lessons and one draft, written by the school's teacher.
 INSERT INTO public.lessons (id, tenant_id, course_id, title, description, status, published_at, created_by, sort_order)
@@ -228,7 +228,7 @@ FROM (
 ) l
 JOIN seed_schools s ON s.slug = l.slug
 JOIN seed_users t ON t.slug = s.slug AND t.role = 'teacher'
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- Materials: a PDF on lesson 1 and an external video on lesson 2.
 -- The PDF path follows {tenant_id}/{resource_type}/{resource_id}/{file}; no object
@@ -246,19 +246,19 @@ BEGIN
            'worksheet.pdf', 'application/pdf', 20480, t.id, 'clean'
     FROM seed_schools s
     JOIN seed_users t ON t.slug = s.slug AND t.role = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.lesson_materials (id, tenant_id, lesson_id, kind, file_id, sort_order)
     SELECT md5(s.slug || ':material:pdf')::uuid, s.tenant_id, md5(s.slug || ':lesson:1')::uuid,
            'pdf', md5(s.slug || ':file:worksheet')::uuid, 0
     FROM seed_schools s
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.lesson_materials (id, tenant_id, lesson_id, kind, external_url, sort_order)
     SELECT md5(s.slug || ':material:video')::uuid, s.tenant_id, md5(s.slug || ':lesson:2')::uuid,
            'external_video', s.video_url, 1
     FROM seed_schools s
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   ELSE
     -- Before 0007: file details sit on lesson_materials itself.
     INSERT INTO public.lesson_materials (id, tenant_id, lesson_id, kind, storage_path, external_url, file_size, mime_type)
@@ -266,13 +266,13 @@ BEGIN
            s.tenant_id || '/lesson_materials/' || md5(s.slug || ':lesson:1')::uuid || '/worksheet.pdf',
            NULL, 20480, 'application/pdf'
     FROM seed_schools s
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.lesson_materials (id, tenant_id, lesson_id, kind, storage_path, external_url, file_size, mime_type)
     SELECT md5(s.slug || ':material:video')::uuid, s.tenant_id, md5(s.slug || ':lesson:2')::uuid, 'external_video',
            NULL, s.video_url, NULL, NULL
     FROM seed_schools s
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 END $$;
 
@@ -290,7 +290,7 @@ BEGIN
            md5(s.slug || ':class_subject')::uuid, 'lead'
     FROM seed_schools s
     JOIN seed_users t ON t.slug = s.slug AND t.role = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 
   IF to_regclass('public.enrollments') IS NOT NULL THEN
@@ -299,7 +299,7 @@ BEGIN
            md5(s.slug || ':class')::uuid, md5(s.slug || ':year')::uuid, 'active'
     FROM seed_schools s
     JOIN seed_users st ON st.slug = s.slug AND st.role = 'student'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 
   IF to_regclass('public.parent_children') IS NOT NULL THEN
@@ -308,7 +308,7 @@ BEGIN
     FROM seed_schools s
     JOIN seed_users p  ON p.slug  = s.slug AND p.role  = 'parent'
     JOIN seed_users st ON st.slug = s.slug AND st.role = 'student'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 
   -- One pending invitation per school, for onboarding screens and tests.
@@ -319,7 +319,7 @@ BEGIN
            'teacher', a.id, md5('seed-token:' || s.slug), 'pending'
     FROM seed_schools s
     JOIN seed_users a ON a.slug = s.slug AND a.role = 'school_admin'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 END $$;
 
@@ -342,7 +342,7 @@ BEGIN
            TIMESTAMPTZ '2026-12-01 17:00:00+00', NULL, 20, true, true, 'published', t.id
     FROM seed_schools s
     JOIN seed_users t ON t.slug = s.slug AND t.role = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.assessments (
       id, tenant_id, course_id, lesson_id, gradebook_category_id, type, title, instructions,
@@ -354,14 +354,14 @@ BEGIN
            NULL, DATE '2026-10-20', 20, false, false, 'published', t.id
     FROM seed_schools s
     JOIN seed_users t ON t.slug = s.slug AND t.role = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.submissions (id, tenant_id, assessment_id, student_id, text_content)
     SELECT md5(s.slug || ':submission')::uuid, s.tenant_id, md5(s.slug || ':assessment:assignment')::uuid,
            st.id, 'Seeded answer written by the student.'
     FROM seed_schools s
     JOIN seed_users st ON st.slug = s.slug AND st.role = 'student'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     -- Released grade with a submission.
     INSERT INTO public.grades (id, tenant_id, assessment_id, student_id, submission_id, graded_by, score, feedback, released_at)
@@ -370,7 +370,7 @@ BEGIN
     FROM seed_schools s
     JOIN seed_users st ON st.slug = s.slug AND st.role = 'student'
     JOIN seed_users t  ON t.slug  = s.slug AND t.role  = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
 
     -- Paper quiz grade: no submission, not released.
     INSERT INTO public.grades (id, tenant_id, assessment_id, student_id, submission_id, graded_by, score, feedback, released_at)
@@ -379,7 +379,7 @@ BEGIN
     FROM seed_schools s
     JOIN seed_users st ON st.slug = s.slug AND st.role = 'student'
     JOIN seed_users t  ON t.slug  = s.slug AND t.role  = 'teacher'
-    ON CONFLICT DO NOTHING;
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 END $$;
 
