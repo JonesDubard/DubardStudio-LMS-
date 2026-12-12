@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type QueryError = { message: string };
 
-const FEED_LIMIT = 20;
+const FEED_PAGE_SIZE = 20;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,9 +43,8 @@ export type StudentFeed = {
   todayLabel: string;
   todayDate: string;
   items: StudentFeedItem[];
-  recentlyViewedLabel: string;
-  recentlyViewedCountLabel: string;
-  recentlyViewed: [];
+  /** Pass to getStudentFeed() for the next page of lessons; null on the last page. */
+  nextCursor: string | null;
 };
 
 export type StudentLessonSummary = {
@@ -115,14 +114,6 @@ type LessonRow = {
   description: string | null;
   published_at: string | null;
   created_at: string;
-};
-
-type AssessmentRow = {
-  id: string;
-  course_id: string;
-  title: string;
-  due_date: string | null;
-  published_at: string | null;
 };
 
 type MaterialRow = {
@@ -298,97 +289,97 @@ async function enrolledCourses(
   return { enrolled: true, courses: matched };
 }
 
+/** One answer of the student_feed() database function (0043). */
+export type StudentFeedAnswer = {
+  due_soon: {
+    id: string;
+    title: string;
+    due_date: string | null;
+    published_at: string | null;
+    class_name: string;
+    subject_name: string;
+  }[];
+  lessons: {
+    id: string;
+    title: string;
+    description: string | null;
+    published_at: string;
+    class_name: string;
+    subject_name: string;
+  }[];
+  paging: { page_size: number; next_cursor: string | null };
+};
+
+/** Turns the database answer into feed cards: assignments due soon first, then lessons. */
+export function feedItemsFrom(
+  answer: StudentFeedAnswer,
+  now: Date,
+): StudentFeedItem[] {
+  const assignments: StudentFeedItem[] = answer.due_soon.map((row) => ({
+    kind: "assignment",
+    id: row.id,
+    eyebrow:
+      row.due_date && isTomorrow(row.due_date, now)
+        ? "Assignment Due Tomorrow"
+        : "Assignment",
+    title: row.title,
+    meta: `${row.subject_name} · ${row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date"}`,
+    dueDate: row.due_date,
+    actionLabel: "Open Assignment",
+    at: row.due_date ?? row.published_at ?? "",
+  }));
+
+  const lessons: StudentFeedItem[] = answer.lessons.map((row) => ({
+    kind: "lesson",
+    id: row.id,
+    eyebrow: "New Lesson",
+    title: `${row.subject_name} — ${row.title}`,
+    meta: `${row.class_name} · ${row.subject_name}`,
+    description: row.description ?? "",
+    actionLabel: "Open Lesson",
+    at: row.published_at,
+  }));
+
+  return [...assignments, ...lessons];
+}
+
+/**
+ * The student's feed (US-061a): one page from student_feed(), which checks that the caller is an
+ * active student of the school and returns only their classes. Pass the cursor from the previous
+ * page's nextCursor to get older lessons; assignments due soon come on the first page only.
+ */
 export async function getStudentFeed(
   supabase: SupabaseClient,
+  cursor: string | null = null,
   now = new Date(),
 ): Promise<StudentFeed> {
-  const [{ enrolled, courses }, displayName] = await Promise.all([
+  const [{ enrolled, courses }, displayName, feedResult] = await Promise.all([
     enrolledCourses(supabase),
     studentDisplayName(supabase),
+    supabase.rpc("student_feed", {
+      p_page_size: FEED_PAGE_SIZE,
+      p_cursor: cursor,
+    }),
   ]);
+  if (feedResult.error) {
+    // A stale or edited ?cursor= in the address: show the first page instead of an error.
+    if (cursor && feedResult.error.message.startsWith("invalid_cursor")) {
+      return getStudentFeed(supabase, null, now);
+    }
+    throw new Error(`student_feed: ${feedResult.error.message}`);
+  }
+  const answer = feedResult.data as StudentFeedAnswer;
 
-  const shell: StudentFeed = {
+  return {
     enrolled,
     eyebrow: "Student Home",
     greeting: greetingFor(displayName, now),
-    className: null,
+    className: unique(courses.map((course) => course.className)).join(", ") || null,
     todayLabel: "TODAY",
     todayDate: formatToday(now),
-    items: [],
-    recentlyViewedLabel: "RECENTLY VIEWED",
-    recentlyViewedCountLabel: "0 lessons",
-    recentlyViewed: [],
+    items: feedItemsFrom(answer, now),
+    nextCursor: answer.paging.next_cursor,
   };
-  shell.className = unique(courses.map((course) => course.className)).join(", ") || null;
-  if (!enrolled || courses.length === 0) return shell;
-
-  const courseIds = courses.map((course) => course.id);
-  const courseById = new Map(courses.map((course) => [course.id, course]));
-
-  const lessonResult = await supabase
-    .from("lessons")
-    .select("id, course_id, title, description, published_at, created_at")
-    .in("course_id", courseIds)
-    .eq("status", "published")
-    .order("published_at", { ascending: false })
-    .limit(FEED_LIMIT)
-    .returns<LessonRow[]>();
-  const lessons = unwrap("lessons", lessonResult);
-
-  const assessmentResult = await supabase
-    .from("assessments")
-    .select("id, course_id, title, due_date, published_at")
-    .in("course_id", courseIds)
-    .eq("status", "published")
-    .eq("type", "assignment")
-    .order("due_date", { ascending: false })
-    .limit(FEED_LIMIT)
-    .returns<AssessmentRow[]>();
-  const assessments = unwrap("assessments", assessmentResult);
-
-  const items: StudentFeedItem[] = [];
-
-  for (const lesson of lessons) {
-    const course = courseById.get(lesson.course_id);
-    if (!course) continue;
-    const at = lesson.published_at ?? lesson.created_at;
-    items.push({
-      kind: "lesson",
-      id: lesson.id,
-      eyebrow: "New Lesson",
-      title: `${course.subjectName} — ${lesson.title}`,
-      meta: `${course.className} · ${course.subjectName}`,
-      description: lesson.description ?? "",
-      actionLabel: "Open Lesson",
-      at,
-    });
-  }
-
-  for (const assessment of assessments) {
-    const course = courseById.get(assessment.course_id);
-    if (!course) continue;
-    const at = assessment.due_date ?? assessment.published_at ?? "";
-    const dueLabel = assessment.due_date
-      ? `Due ${formatDue(assessment.due_date)}`
-      : "No due date";
-    items.push({
-      kind: "assignment",
-      id: assessment.id,
-      eyebrow:
-        assessment.due_date && isTomorrow(assessment.due_date, now)
-          ? "Assignment Due Tomorrow"
-          : "Assignment",
-      title: assessment.title,
-      meta: `${course.subjectName} · ${dueLabel}`,
-      dueDate: assessment.due_date,
-      actionLabel: "Open Assignment",
-      at,
-    });
-  }
-
-  items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  shell.items = items.slice(0, FEED_LIMIT);
-  return shell;
 }
 
 export async function getStudentLessons(
