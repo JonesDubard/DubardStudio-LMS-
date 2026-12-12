@@ -119,12 +119,12 @@ INSERT INTO public.tenants (id, name, subdomain) VALUES
   ('b0000000-0000-4000-8000-000000000b0b', 'School B 0043', 'school-b-0043');
 
 INSERT INTO auth.users (id, email) VALUES
-  ('a1000000-0000-4000-8000-000000000001', 'adm-0043@test'),
-  ('a2000000-0000-4000-8000-000000000001', 't1-0043@test'),
-  ('a2000000-0000-4000-8000-000000000002', 't2-0043@test'),
-  ('a2000000-0000-4000-8000-000000000003', 't3-0043@test'),
-  ('a2000000-0000-4000-8000-000000000004', 't4-0043@test'),
-  ('a3000000-0000-4000-8000-000000000001', 's1-0043@test'),
+  ('c1000000-0000-4000-8000-000000000001', 'adm-0043@test'),
+  ('c2000000-0000-4000-8000-000000000001', 't1-0043@test'),
+  ('c2000000-0000-4000-8000-000000000002', 't2-0043@test'),
+  ('c2000000-0000-4000-8000-000000000003', 't3-0043@test'),
+  ('c2000000-0000-4000-8000-000000000004', 't4-0043@test'),
+  ('c3000000-0000-4000-8000-000000000001', 's1-0043@test'),
   ('a3000000-0000-4000-8000-000000000002', 's2-0043@test'),
   ('a3000000-0000-4000-8000-000000000003', 's3-0043@test'),
   ('a3000000-0000-4000-8000-000000000004', 's4-0043@test'),
@@ -134,17 +134,33 @@ INSERT INTO auth.users (id, email) VALUES
   ('b3000000-0000-4000-8000-000000000001', 'sb-0043@test');
 
 INSERT INTO public.profiles (id, tenant_id, full_name, email)
-SELECT u.id,
-       CASE WHEN u.id::text LIKE 'a%' THEN 'a0000000-0000-4000-8000-000000000a0a'::uuid
-            ELSE 'b0000000-0000-4000-8000-000000000b0b'::uuid END,
-       CASE substr(u.id::text, 1, 2) WHEN 'a3' THEN 'S' || right(u.id::text, 1) ELSE split_part(u.email, '@', 1) END,
-       u.email
-FROM auth.users u WHERE u.email LIKE '%-0043@test';
+SELECT
+  u.id,
+  CASE
+    WHEN u.email LIKE 'bt1-%' OR u.email LIKE 'sb-%'
+      THEN 'b0000000-0000-4000-8000-000000000b0b'::uuid
+    ELSE 'a0000000-0000-4000-8000-000000000a0a'::uuid
+  END,
+  CASE
+    WHEN u.email ~ '^s[1-6]-0043@test$'
+      THEN 'S' || substring(u.email FROM 2 FOR 1)
+    ELSE split_part(u.email, '@', 1)
+  END,
+  u.email
+FROM auth.users u
+WHERE u.email LIKE '%-0043@test';
 
 INSERT INTO public.memberships (tenant_id, profile_id, role)
-SELECT p.tenant_id, p.id,
-       (CASE substr(p.id::text, 2, 1) WHEN '1' THEN 'school_admin' WHEN '2' THEN 'teacher' ELSE 'student' END)::public.user_role
-FROM public.profiles p WHERE p.email LIKE '%-0043@test';
+SELECT
+  p.tenant_id,
+  p.id,
+  CASE
+    WHEN p.email LIKE 'adm-%' THEN 'school_admin'
+    WHEN p.email LIKE 't%-%' OR p.email LIKE 'bt1-%' THEN 'teacher'
+    ELSE 'student'
+  END::public.user_role
+FROM public.profiles p
+WHERE p.email LIKE '%-0043@test';
 
 INSERT INTO public.academic_years (id, tenant_id, name, start_date, end_date, is_current) VALUES
   ('a5000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'Year 1', '2026-09-01', '2027-07-31', true),
@@ -159,7 +175,7 @@ INSERT INTO public.terms (id, tenant_id, academic_year_id, name, start_date, end
 
 -- created_at fixes the order: 10C is the newest class, then 10B, then 10A (10E is the newest of all)
 INSERT INTO public.classes (id, tenant_id, name, created_at) VALUES
-  ('a7000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000a0a', '10A', now() - interval '3 days'),
+  ('c7000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000a0a', '10A', now() - interval '3 days'),
   ('a7000000-0000-4000-8000-00000000000b', 'a0000000-0000-4000-8000-000000000a0a', '10B', now() - interval '2 days'),
   ('a7000000-0000-4000-8000-00000000000c', 'a0000000-0000-4000-8000-000000000a0a', '10C', now() - interval '1 day'),
   ('a7000000-0000-4000-8000-00000000000e', 'a0000000-0000-4000-8000-000000000a0a', '10E', now() - interval '1 hour'),
@@ -173,8 +189,8 @@ INSERT INTO public.subjects (id, tenant_id, name) VALUES
 
 -- CS1 = 10A Maths, CS2 = 10A Art, CS3 = 10B Maths, CS4 = 10C Science, CS5 = 10E Maths
 INSERT INTO public.class_subjects (id, tenant_id, class_id, subject_id) VALUES
-  ('a9000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'a7000000-0000-4000-8000-00000000000a', 'a8000000-0000-4000-8000-000000000001'),
-  ('a9000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000a0a', 'a7000000-0000-4000-8000-00000000000a', 'a8000000-0000-4000-8000-000000000002'),
+  ('a9000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000a0a', 'c7000000-0000-4000-8000-00000000000a', 'a8000000-0000-4000-8000-000000000001'),
+  ('a9000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000a0a', 'c7000000-0000-4000-8000-00000000000a', 'a8000000-0000-4000-8000-000000000002'),
   ('a9000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000a0a', 'a7000000-0000-4000-8000-00000000000b', 'a8000000-0000-4000-8000-000000000001'),
   ('a9000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000a0a', 'a7000000-0000-4000-8000-00000000000c', 'a8000000-0000-4000-8000-000000000003'),
   ('a9000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000a0a', 'a7000000-0000-4000-8000-00000000000e', 'a8000000-0000-4000-8000-000000000001'),
@@ -191,19 +207,19 @@ INSERT INTO public.courses (id, tenant_id, class_subject_id, term_id, name) VALU
   ('ba000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000b0b', 'b9000000-0000-4000-8000-000000000001', 'b6000000-0000-4000-8000-000000000001', 'B course');
 
 INSERT INTO public.teacher_assignments (tenant_id, teacher_id, class_subject_id) VALUES
-  ('a0000000-0000-4000-8000-000000000a0a', 'a2000000-0000-4000-8000-000000000001', 'a9000000-0000-4000-8000-000000000001'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a2000000-0000-4000-8000-000000000001', 'a9000000-0000-4000-8000-000000000003'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a2000000-0000-4000-8000-000000000002', 'a9000000-0000-4000-8000-000000000002'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a2000000-0000-4000-8000-000000000004', 'a9000000-0000-4000-8000-000000000005'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'c2000000-0000-4000-8000-000000000001', 'a9000000-0000-4000-8000-000000000001'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'c2000000-0000-4000-8000-000000000001', 'a9000000-0000-4000-8000-000000000003'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'c2000000-0000-4000-8000-000000000002', 'a9000000-0000-4000-8000-000000000002'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'c2000000-0000-4000-8000-000000000004', 'a9000000-0000-4000-8000-000000000005'),
   ('b0000000-0000-4000-8000-000000000b0b', 'b2000000-0000-4000-8000-000000000001', 'b9000000-0000-4000-8000-000000000001');
 
 -- Students: S1 and S2 in 10A (this year), S3 in 10B, S4 left 10A (withdrawn), S5 is in 10A next year only, S6 in 10C
 INSERT INTO public.enrollments (tenant_id, student_id, class_id, academic_year_id, status, enrolled_at) VALUES
-  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000001', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'active',    now() - interval '3 days'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000002', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'active',    now() - interval '2 days'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'c3000000-0000-4000-8000-000000000001', 'c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'active',    now() - interval '3 days'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000002', 'c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'active',    now() - interval '2 days'),
   ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000003', 'a7000000-0000-4000-8000-00000000000b', 'a5000000-0000-4000-8000-000000000001', 'active',    now() - interval '1 day'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000004', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'withdrawn', now() - interval '1 day'),
-  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000005', 'a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002', 'active',    now() - interval '1 hour'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000004', 'c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000001', 'withdrawn', now() - interval '1 day'),
+  ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000005', 'c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002', 'active',    now() - interval '1 hour'),
   ('a0000000-0000-4000-8000-000000000a0a', 'a3000000-0000-4000-8000-000000000006', 'a7000000-0000-4000-8000-00000000000c', 'a5000000-0000-4000-8000-000000000001', 'active',    now()),
   ('b0000000-0000-4000-8000-000000000b0b', 'b3000000-0000-4000-8000-000000000001', 'b7000000-0000-4000-8000-00000000000a', 'b5000000-0000-4000-8000-000000000001', 'active',    now());
 
@@ -222,7 +238,7 @@ SELECT 'a0000000-0000-4000-8000-000000000a0a', id, 'a7000000-0000-4000-8000-0000
 -- 1. my_classes: teacher t1 (Maths in 10A and 10B)
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 
 SELECT rls_test.is('t1 sees only the classes they are assigned to, newest first (not 10C, not 10E, not school B)',
@@ -261,16 +277,16 @@ SELECT rls_test.refused('a cursor that is not a cursor is refused', $$SELECT pub
 SELECT rls_test.refused('a cursor with a bad id is refused',
   format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('{"c":"2026-01-01T00:00:00.000000Z","i":"nope","d":"newest"}')), 'invalid_cursor');
 SELECT rls_test.refused('a cursor with a bad time is refused',
-  format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('{"c":"yesterday","i":"a7000000-0000-4000-8000-00000000000a","d":"newest"}')), 'invalid_cursor');
+  format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('{"c":"yesterday","i":"c7000000-0000-4000-8000-00000000000a","d":"newest"}')), 'invalid_cursor');
 SELECT rls_test.refused('a cursor for the other direction is refused',
-  format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('{"c":"2026-01-01T00:00:00.000000Z","i":"a7000000-0000-4000-8000-00000000000a","d":"oldest"}')), 'invalid_cursor');
+  format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('{"c":"2026-01-01T00:00:00.000000Z","i":"c7000000-0000-4000-8000-00000000000a","d":"oldest"}')), 'invalid_cursor');
 SELECT rls_test.refused('a cursor that is JSON but not an object is refused',
   format('SELECT public.my_classes(p_cursor => %L)', rls_test.cursor_of('[1,2]')), 'invalid_cursor');
 RESET ROLE;
 
 -- No current year: classes still show, with no courses and no students
 UPDATE public.academic_years SET is_current = false WHERE id = 'a5000000-0000-4000-8000-000000000001';
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('with no current year the classes still show, without courses or students',
   rls_test.class_counts(public.my_classes()), '10B:1/0/0,10A:1/0/0');
@@ -282,13 +298,13 @@ UPDATE public.academic_years SET is_current = true WHERE id = 'a5000000-0000-400
 -- 2. my_classes: other teachers, and who may ask
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000002');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000002');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('t2 (Art in 10A) sees only 10A, with their own subject and course counts',
   rls_test.class_counts(public.my_classes()), '10A:1/1/2');
 RESET ROLE;
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000003');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000003');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('a teacher with no assignments gets an empty list',
   jsonb_array_length(public.my_classes() -> 'classes')::text || '|' || coalesce(public.my_classes() -> 'paging' ->> 'next_cursor', 'none'), '0|none');
@@ -300,58 +316,58 @@ SELECT rls_test.is('a teacher of another school sees only their own school''s cl
   rls_test.list_of(public.my_classes(), 'classes', 'name'), 'B class');
 RESET ROLE;
 
-SELECT rls_test.login('a3000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c3000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.refused('a student cannot list teacher classes', $$SELECT public.my_classes()$$, 'not_teacher');
-SELECT rls_test.refused('a student cannot open a class', $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000a')$$, 'not_teacher');
-SELECT rls_test.refused('a student cannot list a class''s students', $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000a')$$, 'not_teacher');
+SELECT rls_test.refused('a student cannot open a class', $$SELECT public.my_class('c7000000-0000-4000-8000-00000000000a')$$, 'not_teacher');
+SELECT rls_test.refused('a student cannot list a class''s students', $$SELECT public.my_class_students('c7000000-0000-4000-8000-00000000000a')$$, 'not_teacher');
 RESET ROLE;
 
-SELECT rls_test.login('a1000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c1000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.refused('a school admin who is not a teacher cannot list teacher classes', $$SELECT public.my_classes()$$, 'not_teacher');
 RESET ROLE;
 
 SET LOCAL ROLE anon;
 SELECT rls_test.refused('a signed-out caller cannot list classes', $$SELECT public.my_classes()$$, 'permission denied');
-SELECT rls_test.refused('a signed-out caller cannot open a class', $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000a')$$, 'permission denied');
-SELECT rls_test.refused('a signed-out caller cannot list students', $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000a')$$, 'permission denied');
+SELECT rls_test.refused('a signed-out caller cannot open a class', $$SELECT public.my_class('c7000000-0000-4000-8000-00000000000a')$$, 'permission denied');
+SELECT rls_test.refused('a signed-out caller cannot list students', $$SELECT public.my_class_students('c7000000-0000-4000-8000-00000000000a')$$, 'permission denied');
 RESET ROLE;
 
 -- A teacher who was removed after their token was issued is refused, even though the token still says teacher
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000002');
-UPDATE public.memberships SET status = 'removed' WHERE profile_id = 'a2000000-0000-4000-8000-000000000002' AND role = 'teacher';
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000002');
+UPDATE public.memberships SET status = 'removed' WHERE profile_id = 'c2000000-0000-4000-8000-000000000002' AND role = 'teacher';
 SET LOCAL ROLE authenticated;
 SELECT rls_test.refused('a removed teacher is refused with a token that still says teacher', $$SELECT public.my_classes()$$, 'not_teacher');
 RESET ROLE;
-UPDATE public.memberships SET status = 'active' WHERE profile_id = 'a2000000-0000-4000-8000-000000000002' AND role = 'teacher';
+UPDATE public.memberships SET status = 'active' WHERE profile_id = 'c2000000-0000-4000-8000-000000000002' AND role = 'teacher';
 
 -- ---------------------------------------------------------------------------
 -- 3. my_class: the subjects the teacher teaches in one class, and their courses
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 
 SELECT rls_test.is('opening 10A: the answer has the class, year, student count, subjects and courses',
-  rls_test.keys(public.my_class('a7000000-0000-4000-8000-00000000000a')), 'class,courses,student_count,subjects,year');
-SELECT rls_test.is('the class is named', public.my_class('a7000000-0000-4000-8000-00000000000a') -> 'class' ->> 'name', '10A');
+  rls_test.keys(public.my_class('c7000000-0000-4000-8000-00000000000a')), 'class,courses,student_count,subjects,year');
+SELECT rls_test.is('the class is named', public.my_class('c7000000-0000-4000-8000-00000000000a') -> 'class' ->> 'name', '10A');
 SELECT rls_test.is('t1 sees only the subject they teach in 10A (Maths, not Art)',
-  rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000a'), 'subjects', 'subject_name'), 'Maths');
+  rls_test.list_of(public.my_class('c7000000-0000-4000-8000-00000000000a'), 'subjects', 'subject_name'), 'Maths');
 SELECT rls_test.is('each subject has what a screen needs',
-  rls_test.keys(public.my_class('a7000000-0000-4000-8000-00000000000a') -> 'subjects' -> 0), 'class_subject_id,role,subject_id,subject_name');
+  rls_test.keys(public.my_class('c7000000-0000-4000-8000-00000000000a') -> 'subjects' -> 0), 'class_subject_id,role,subject_id,subject_name');
 SELECT rls_test.is('t1 sees the Maths courses of this year, in term order (not the Art course, not next year''s)',
-  rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000a'), 'courses', 'course_name'), 'Maths 10A T1,Maths 10A T2');
+  rls_test.list_of(public.my_class('c7000000-0000-4000-8000-00000000000a'), 'courses', 'course_name'), 'Maths 10A T1,Maths 10A T2');
 SELECT rls_test.is('each course has what a screen needs',
-  rls_test.keys(public.my_class('a7000000-0000-4000-8000-00000000000a') -> 'courses' -> 0),
+  rls_test.keys(public.my_class('c7000000-0000-4000-8000-00000000000a') -> 'courses' -> 0),
   'class_subject_id,course_id,course_name,status,subject_name,term_id,term_is_current,term_name,term_start');
 SELECT rls_test.is('a course shows its term',
-  public.my_class('a7000000-0000-4000-8000-00000000000a') -> 'courses' -> 0 ->> 'term_name', 'Term 1');
+  public.my_class('c7000000-0000-4000-8000-00000000000a') -> 'courses' -> 0 ->> 'term_name', 'Term 1');
 SELECT rls_test.is('the student count is the active students of this year',
-  public.my_class('a7000000-0000-4000-8000-00000000000a') ->> 'student_count', '2');
+  public.my_class('c7000000-0000-4000-8000-00000000000a') ->> 'student_count', '2');
 SELECT rls_test.is('next year''s course and student count',
-  rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002'), 'courses', 'course_name')
-  || '|' || (public.my_class('a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002') ->> 'student_count'),
+  rls_test.list_of(public.my_class('c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002'), 'courses', 'course_name')
+  || '|' || (public.my_class('c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002') ->> 'student_count'),
   'Maths 10A T3|1');
 SELECT rls_test.is('10B shows its own Maths course',
   rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000b'), 'courses', 'course_name'), 'Maths 10B T1');
@@ -363,48 +379,48 @@ SELECT rls_test.refused('a class of another school is "not found"',
 SELECT rls_test.refused('a class that does not exist is "not found"',
   $$SELECT public.my_class('99999999-9999-4999-8999-999999999999')$$, 'class_not_found');
 SELECT rls_test.refused('an academic year of another school is refused',
-  $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000a', 'b5000000-0000-4000-8000-000000000001')$$, 'year_not_found');
+  $$SELECT public.my_class('c7000000-0000-4000-8000-00000000000a', 'b5000000-0000-4000-8000-000000000001')$$, 'year_not_found');
 RESET ROLE;
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000002');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000002');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('t2 opening 10A sees only Art and its course',
-  rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000a'), 'subjects', 'subject_name') || '|' ||
-  rls_test.list_of(public.my_class('a7000000-0000-4000-8000-00000000000a'), 'courses', 'course_name'), 'Art|Art 10A T1');
+  rls_test.list_of(public.my_class('c7000000-0000-4000-8000-00000000000a'), 'subjects', 'subject_name') || '|' ||
+  rls_test.list_of(public.my_class('c7000000-0000-4000-8000-00000000000a'), 'courses', 'course_name'), 'Art|Art 10A T1');
 SELECT rls_test.refused('t2 cannot open 10B', $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000b')$$, 'class_not_found');
 RESET ROLE;
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000003');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000003');
 SET LOCAL ROLE authenticated;
-SELECT rls_test.refused('an unassigned teacher cannot open 10A', $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
+SELECT rls_test.refused('an unassigned teacher cannot open 10A', $$SELECT public.my_class('c7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
 RESET ROLE;
 
 SELECT rls_test.login('b2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
-SELECT rls_test.refused('a teacher of another school cannot open 10A', $$SELECT public.my_class('a7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
+SELECT rls_test.refused('a teacher of another school cannot open 10A', $$SELECT public.my_class('c7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
 RESET ROLE;
 
 -- ---------------------------------------------------------------------------
 -- 4. my_class_students: who is in the class, paged
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000001');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
 
 SELECT rls_test.is('the answer has the year, the students and the paging',
-  rls_test.keys(public.my_class_students('a7000000-0000-4000-8000-00000000000a')), 'paging,students,year');
+  rls_test.keys(public.my_class_students('c7000000-0000-4000-8000-00000000000a')), 'paging,students,year');
 SELECT rls_test.is('10A: the active students of this year, most recently enrolled first (not the withdrawn one, not next year''s)',
-  rls_test.list_of(public.my_class_students('a7000000-0000-4000-8000-00000000000a'), 'students', 'full_name'), 'S2,S1');
+  rls_test.list_of(public.my_class_students('c7000000-0000-4000-8000-00000000000a'), 'students', 'full_name'), 'S2,S1');
 SELECT rls_test.is('each student has name, email and student number, nothing else',
-  rls_test.keys(public.my_class_students('a7000000-0000-4000-8000-00000000000a') -> 'students' -> 0), 'email,enrolled_at,full_name,id,student_number');
+  rls_test.keys(public.my_class_students('c7000000-0000-4000-8000-00000000000a') -> 'students' -> 0), 'email,enrolled_at,full_name,id,student_number');
 SELECT rls_test.is('next year''s students of 10A',
-  rls_test.list_of(public.my_class_students('a7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002'), 'students', 'full_name'), 'S5');
+  rls_test.list_of(public.my_class_students('c7000000-0000-4000-8000-00000000000a', 'a5000000-0000-4000-8000-000000000002'), 'students', 'full_name'), 'S5');
 SELECT rls_test.is('10B has its own student', rls_test.list_of(public.my_class_students('a7000000-0000-4000-8000-00000000000b'), 'students', 'full_name'), 'S3');
-SELECT rls_test.is('walking 10A in pages of 1 gives every student once, in order', rls_test.walk_students('a7000000-0000-4000-8000-00000000000a', 1), '2:S2,S1');
+SELECT rls_test.is('walking 10A in pages of 1 gives every student once, in order', rls_test.walk_students('c7000000-0000-4000-8000-00000000000a', 1), '2:S2,S1');
 SELECT rls_test.is('a page that ends exactly at the last student has no next cursor',
-  coalesce(public.my_class_students('a7000000-0000-4000-8000-00000000000a', p_page_size => 2) -> 'paging' ->> 'next_cursor', 'none'), 'none');
+  coalesce(public.my_class_students('c7000000-0000-4000-8000-00000000000a', p_page_size => 2) -> 'paging' ->> 'next_cursor', 'none'), 'none');
 SELECT rls_test.refused('a cursor that is not a cursor is refused',
-  $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000a', p_cursor => 'garbage')$$, 'invalid_cursor');
+  $$SELECT public.my_class_students('c7000000-0000-4000-8000-00000000000a', p_cursor => 'garbage')$$, 'invalid_cursor');
 
 SELECT rls_test.refused('students of a class where the teacher teaches nothing are not shown',
   $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000c')$$, 'class_not_found');
@@ -412,21 +428,21 @@ SELECT rls_test.refused('students of another school''s class are not shown',
   $$SELECT public.my_class_students('b7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
 RESET ROLE;
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000002');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000002');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('t2 teaches Art in 10A, so they see all of 10A''s students',
-  rls_test.list_of(public.my_class_students('a7000000-0000-4000-8000-00000000000a'), 'students', 'full_name'), 'S2,S1');
+  rls_test.list_of(public.my_class_students('c7000000-0000-4000-8000-00000000000a'), 'students', 'full_name'), 'S2,S1');
 SELECT rls_test.refused('...but not 10B''s', $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000b')$$, 'class_not_found');
 RESET ROLE;
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000003');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000003');
 SET LOCAL ROLE authenticated;
-SELECT rls_test.refused('an unassigned teacher sees no students', $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
+SELECT rls_test.refused('an unassigned teacher sees no students', $$SELECT public.my_class_students('c7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
 RESET ROLE;
 
 SELECT rls_test.login('b2000000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
-SELECT rls_test.refused('a teacher of another school sees no students of school A', $$SELECT public.my_class_students('a7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
+SELECT rls_test.refused('a teacher of another school sees no students of school A', $$SELECT public.my_class_students('c7000000-0000-4000-8000-00000000000a')$$, 'class_not_found');
 SELECT rls_test.is('...but sees their own', rls_test.list_of(public.my_class_students('b7000000-0000-4000-8000-00000000000a'), 'students', 'full_name'), 'sb-0043');
 RESET ROLE;
 
@@ -434,7 +450,7 @@ RESET ROLE;
 -- 5. The 100-row limit: teacher t4 and a class of 105 students
 -- ---------------------------------------------------------------------------
 
-SELECT rls_test.login('a2000000-0000-4000-8000-000000000004');
+SELECT rls_test.login('c2000000-0000-4000-8000-000000000004');
 SET LOCAL ROLE authenticated;
 SELECT rls_test.is('the class count is exact even above 100', rls_test.class_counts(public.my_classes()), '10E:1/1/105');
 SELECT rls_test.is('a huge page size gives 100 students and a next cursor',
