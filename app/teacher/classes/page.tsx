@@ -1,10 +1,18 @@
+
 import type { Metadata } from "next";
 import { Inbox } from "lucide-react";
 import { ClassCard } from "@/components/teacher/ClassCard";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { getTeacherCourses } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
+
+type TeacherClassSummary = {
+  id: string;
+  name: string;
+  subject_count: number;
+  course_count: number;
+  student_count: number;
+};
 
 export const metadata: Metadata = {
   title: "Classes",
@@ -12,7 +20,16 @@ export const metadata: Metadata = {
 
 export default async function TeacherClassesPage() {
   const supabase = await createClient();
-  const courses = await getTeacherCourses(supabase);
+
+  const { data, error } = await supabase.rpc("my_classes", {
+    p_year_id: null,
+    p_page_size: 20,
+    p_cursor: null,
+  });
+
+  if (error) throw error;
+
+  const classes = (data?.classes ?? []) as TeacherClassSummary[];
 
   return (
     <main className="min-w-0 flex-1">
@@ -25,18 +42,19 @@ export default async function TeacherClassesPage() {
           Classes and subjects assigned to you.
         </p>
       </header>
+
       <div className="p-4 lg:p-8">
-        {courses.length === 0 ? (
+        {classes.length === 0 ? (
           <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {courses.map((course) => (
+            {classes.map((classItem) => (
               <ClassCard
-                key={course.id}
-                name={course.class_name}
-                subject={course.subject_name}
-                studentCountLabel={course.term_name}
-                href={`/teacher/lessons?class=${course.class_id}`}
+                key={classItem.id}
+                name={classItem.name}
+                subject={`${classItem.subject_count} subjects · ${classItem.course_count} courses`}
+                studentCountLabel={`${classItem.student_count} students`}
+                href={`/teacher/lessons?class=${classItem.id}`}
               />
             ))}
           </div>
