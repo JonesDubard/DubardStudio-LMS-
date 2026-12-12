@@ -11,6 +11,14 @@ import {
   type CreateLessonInput,
   type LessonContentInput,
 } from "@/lib/lessons/schema";
+import { checkVideoLink } from "@/lib/lessons/video-link";
+import {
+  checkMaterialFile,
+  FILE_TYPE_MESSAGE,
+  materialDbMessage,
+  materialKindFor,
+  uploadFailureMessage,
+} from "@/lib/lessons/materials";
 import { getLessonById, getTeacherCourses } from "@/lib/queries/lessons";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +29,8 @@ function fail(error: string): { ok: false; error: string } {
 }
 
 function dbMessage(error: DbError): string {
+  const known = materialDbMessage(error);
+  if (known) return known;
   if (error.code === "23503") {
     return "The lesson was not saved. Check the course and try again.";
   }
@@ -76,7 +86,7 @@ function wroteRows(
 async function requireSession(
   supabase: SupabaseClient,
 ): Promise<
-  { userId: string; tenantId: string; appRoles: string[] } | { ok: false; error: string }
+  { userId: string; tenantId: string; appRoles: string[]; accessToken: string } | { ok: false; error: string }
 > {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) {
@@ -92,12 +102,12 @@ async function requireSession(
 
   const { tenantId, app_roles: appRoles } = readAccessTokenClaims(accessToken);
   if (!tenantId) return fail("This session has no school.");
-  return { userId: userData.user.id, tenantId, appRoles };
+  return { userId: userData.user.id, tenantId, appRoles, accessToken };
 }
 
 function isSessionFailure(
   value:
-    | { userId: string; tenantId: string; appRoles: string[] }
+    | { userId: string; tenantId: string; appRoles: string[]; accessToken: string }
     | { ok: false; error: string },
 ): value is { ok: false; error: string } {
   return "ok" in value;
@@ -293,29 +303,6 @@ export async function duplicateLesson(
   return { ok: true, lessonId: newLessonId };
 }
 
-const MATERIAL_FILE_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-]);
-const MATERIAL_FILE_LIMIT = 10 * 1024 * 1024;
-const materialUrlSchema = z.string().trim().url("Enter a valid link.").max(2000);
-
-function safeFileName(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
-  return cleaned.slice(0, 80) || "file";
-}
-
-function materialKind(mime: string): "pdf" | "doc" | "image" {
-  if (mime === "application/pdf") return "pdf";
-  if (mime.startsWith("image/")) return "image";
-  return "doc";
-}
-
 async function assignedLesson(
   supabase: SupabaseClient,
   session: { userId: string; tenantId: string },
@@ -333,30 +320,60 @@ async function assignedLesson(
   return lesson;
 }
 
-async function nextSortOrder(
-  supabase: SupabaseClient,
-  lessonId: string,
-): Promise<number | { ok: false; error: string }> {
-  const result = await supabase
-    .from("lesson_materials")
-    .select("sort_order")
-    .eq("lesson_id", lessonId)
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .returns<{ sort_order: number }[]>();
-  if (result.error) return fail(result.error.message);
-  return (result.data?.[0]?.sort_order ?? -1) + 1;
+type UploadedFile = { id: string; storage_path: string; mime_type: string };
+
+/**
+ * Sends the file through the upload function (files-upload, NF-03), which checks the caller's role and school,
+ * the file type and the size, and puts it in the school's folder. Returns the saved file, or the message to show.
+ */
+async function uploadThroughHelper(
+  accessToken: string,
+  file: File,
+): Promise<UploadedFile | { ok: false; error: string }> {
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!baseUrl) return fail("File upload is not set up. Ask your school administrator.");
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    "x-upload-type": "materials",
+    "x-file-name": encodeURIComponent(file.name),
+    "content-type": file.type,
+  };
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (anonKey) headers.apikey = anonKey;
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/functions/v1/files-upload`, {
+      method: "POST",
+      headers,
+      body: file,
+    });
+  } catch {
+    return fail("The file was not uploaded. Check your connection and try again.");
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) return fail(uploadFailureMessage(response.status, body));
+
+  const saved = (body as { file?: Partial<UploadedFile> } | null)?.file;
+  if (!saved?.id || !saved.storage_path || !saved.mime_type) {
+    return fail("The file was not uploaded. Try again.");
+  }
+  return { id: saved.id, storage_path: saved.storage_path, mime_type: saved.mime_type };
 }
 
+/**
+ * Attaches a file to a lesson. The file goes through the upload function; the material is saved last and the
+ * database gives it the next place in the lesson's order (sort_order).
+ */
 export async function addLessonFile(
   lessonId: string,
   file: File,
 ): Promise<ActionResult> {
-  if (!(file instanceof File) || file.size <= 0) return fail("Choose a file to attach.");
-  if (file.size > MATERIAL_FILE_LIMIT) return fail("That file is larger than 10 MB.");
-  if (!MATERIAL_FILE_TYPES.has(file.type)) {
-    return fail("Use a PDF, Word or PowerPoint document, or JPEG, PNG, or WebP image.");
-  }
+  if (!(file instanceof File)) return fail("Choose a file to attach.");
+  const problem = checkMaterialFile(file);
+  if (problem) return fail(problem);
 
   const supabase = await createClient();
   const session = await requireSession(supabase);
@@ -367,46 +384,13 @@ export async function addLessonFile(
   const lesson = await assignedLesson(supabase, session, lessonId);
   if ("ok" in lesson) return lesson;
 
-  const fileId = crypto.randomUUID();
-  const tenantId = session.tenantId;
-  const targetLessonId = lesson.id;
-  const filename = `${fileId}-${safeFileName(file.name)}`;
-  const storagePath = `${tenantId}/${targetLessonId}/${filename}`;
-  const uploaded = await supabase.storage.from("tenant-files").upload(storagePath, file, {
-    contentType: file.type,
-    upsert: false,
-  });
-  if (uploaded.error) return fail(`Storage Error: ${uploaded.error.message}`);
+  const uploaded = await uploadThroughHelper(session.accessToken, file);
+  if ("ok" in uploaded) return uploaded;
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-  if (authError || !user) {
-    await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail("You need to sign in again.");
-  }
-
-  const filePayload = {
-    id: fileId,
-    tenant_id: tenantId,
-    storage_path: storagePath,
-    original_name: file.name.slice(0, 200),
-    mime_type: file.type,
-    size_bytes: file.size,
-    uploaded_by: user.id,
-  };
-  const inserted = await supabase.from("files").insert(filePayload);
-  if (inserted.error) {
-    await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(`Files Error: ${inserted.error.message}`);
-  }
-
-  const sortOrder = await nextSortOrder(supabase, lesson.id);
-  if (typeof sortOrder !== "number") {
-    await supabase.from("files").delete().eq("id", fileId);
-    await supabase.storage.from("tenant-files").remove([storagePath]);
-    return sortOrder;
+  const kind = materialKindFor(uploaded.mime_type);
+  if (!kind) {
+    await removeStoredFiles(supabase, [uploaded.id]);
+    return fail(FILE_TYPE_MESSAGE);
   }
 
   const material = await supabase
@@ -414,21 +398,16 @@ export async function addLessonFile(
     .insert({
       tenant_id: session.tenantId,
       lesson_id: lesson.id,
-      kind: materialKind(file.type),
-      file_id: fileId,
+      kind,
+      file_id: uploaded.id,
       external_url: null,
-      sort_order: sortOrder,
     })
     .select("id")
     .returns<{ id: string }[]>();
-  if (material.error || !material.data?.length) {
-    await supabase.from("files").delete().eq("id", fileId);
-    await supabase.storage.from("tenant-files").remove([storagePath]);
-    return fail(
-      material.error
-        ? `Materials Error: ${material.error.message}`
-        : "The material was not added.",
-    );
+  const rejected = wroteRows(material.data, material.error, "The material was not added.");
+  if (rejected) {
+    await removeStoredFiles(supabase, [uploaded.id]);
+    return rejected;
   }
 
   revalidateLessons(lesson.id);
@@ -436,20 +415,19 @@ export async function addLessonFile(
   return { ok: true };
 }
 
+/** Attaches a video link (https, from YouTube, Vimeo or Google Drive). It goes last in the lesson's order. */
 export async function addLessonLink(
   lessonId: string,
   url: string,
 ): Promise<ActionResult> {
-  const parsed = materialUrlSchema.safeParse(url);
-  if (!parsed.success) return fail(firstZodMessage(parsed.error));
+  const checked = checkVideoLink(url);
+  if (!checked.ok) return fail(checked.error);
 
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if (isSessionFailure(session)) return session;
   const lesson = await assignedLesson(supabase, session, lessonId);
   if ("ok" in lesson) return lesson;
-  const sortOrder = await nextSortOrder(supabase, lesson.id);
-  if (typeof sortOrder !== "number") return sortOrder;
 
   const material = await supabase
     .from("lesson_materials")
@@ -458,13 +436,42 @@ export async function addLessonLink(
       lesson_id: lesson.id,
       kind: "external_video",
       file_id: null,
-      external_url: parsed.data,
-      sort_order: sortOrder,
+      external_url: checked.url,
     })
     .select("id")
     .returns<{ id: string }[]>();
   const rejected = wroteRows(material.data, material.error, "The link was not added.");
   if (rejected) return rejected;
+
+  revalidateLessons(lesson.id);
+  revalidatePath(`/lessons/${lesson.id}`);
+  return { ok: true };
+}
+
+/** Puts a lesson's materials in a new order. materialIds must name every material of the lesson, once, in the new order. */
+export async function reorderLessonMaterials(
+  lessonId: string,
+  materialIds: string[],
+): Promise<ActionResult> {
+  if (
+    !UUID_PATTERN.test(lessonId) ||
+    !Array.isArray(materialIds) ||
+    materialIds.some((id) => typeof id !== "string" || !UUID_PATTERN.test(id))
+  ) {
+    return fail("The order is not valid.");
+  }
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if (isSessionFailure(session)) return session;
+  const lesson = await assignedLesson(supabase, session, lessonId);
+  if ("ok" in lesson) return lesson;
+
+  const { error } = await supabase.rpc("reorder_lesson_materials", {
+    p_lesson_id: lesson.id,
+    p_ids: materialIds,
+  });
+  if (error) return fail(dbMessage(error));
 
   revalidateLessons(lesson.id);
   revalidatePath(`/lessons/${lesson.id}`);

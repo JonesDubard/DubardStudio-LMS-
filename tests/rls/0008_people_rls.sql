@@ -263,10 +263,10 @@ SELECT rls_test.refused('tA1 cannot move a lesson into 10B',
   $$UPDATE public.lessons SET course_id = 'aa000000-0000-0000-0000-00000000000b' WHERE title = 'lP'$$);
 SELECT rls_test.refused('tA1 cannot add a material to a 10B lesson',
   $$INSERT INTO public.lesson_materials (tenant_id, lesson_id, kind, external_url) VALUES
-    ('a0000000-0000-0000-0000-000000000000', 'ab000000-0000-0000-0000-000000000004', 'external_video', 'https://v')$$);
+    ('a0000000-0000-0000-0000-000000000000', 'ab000000-0000-0000-0000-000000000004', 'external_video', 'https://youtu.be/abc')$$);
 SELECT rls_test.rows('tA1 can add a material to own lesson',
   $$INSERT INTO public.lesson_materials (tenant_id, lesson_id, kind, external_url) VALUES
-    ('a0000000-0000-0000-0000-000000000000', 'ab000000-0000-0000-0000-000000000001', 'external_video', 'https://v')$$, 1);
+    ('a0000000-0000-0000-0000-000000000000', 'ab000000-0000-0000-0000-000000000001', 'external_video', 'https://youtu.be/abc')$$, 1);
 SELECT rls_test.eq('tA1 sees staff (aA, tA1, tA2, tA3) + 10A student sA1, not sA2 or parents',
   (SELECT count(*) FROM public.profiles), 5);
 SELECT rls_test.eq('tA1 sees own assignment only',
