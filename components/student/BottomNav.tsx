@@ -24,6 +24,12 @@ const items = [
       path.startsWith("/assignments"),
   },
   {
+    href: "/classes",
+    label: "Classes",
+    icon: School,
+    active: (path: string) => path.startsWith("/classes"),
+  },
+  {
     href: "/library",
     label: "Library",
     icon: BookOpen,
