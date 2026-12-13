@@ -47,16 +47,6 @@ export type StudentFeed = {
   nextCursor: string | null;
 };
 
-export type StudentLessonSummary = {
-  id: string;
-  title: string;
-  description: string | null;
-  publishedAt: string | null;
-  className: string;
-  subjectName: string;
-  courseName: string | null;
-};
-
 export type StudentLessonMaterial = {
   id: string;
   kind: string;
@@ -105,15 +95,6 @@ type EnrolledCourse = {
   className: string;
   subjectName: string;
   courseName: string | null;
-};
-
-type LessonRow = {
-  id: string;
-  course_id: string;
-  title: string;
-  description: string | null;
-  published_at: string | null;
-  created_at: string;
 };
 
 type MaterialRow = {
@@ -382,46 +363,6 @@ export async function getStudentFeed(
   };
 }
 
-export async function getStudentLessons(
-  supabase: SupabaseClient,
-  classId: string,
-): Promise<StudentLessonSummary[]> {
-  if (!isUuid(classId)) return [];
-  const { courses } = await enrolledCourses(supabase);
-  const forClass = courses.filter((course) => course.classId === classId);
-  if (forClass.length === 0) return [];
-
-  const courseById = new Map(forClass.map((course) => [course.id, course]));
-  const result = await supabase
-    .from("lessons")
-    .select("id, course_id, title, description, published_at, created_at")
-    .in(
-      "course_id",
-      forClass.map((course) => course.id),
-    )
-    .eq("status", "published")
-    .order("sort_order", { ascending: true })
-    .order("published_at", { ascending: false })
-    .returns<LessonRow[]>();
-  const lessons = unwrap("lessons", result);
-
-  return lessons.flatMap((lesson) => {
-    const course = courseById.get(lesson.course_id);
-    if (!course) return [];
-    return [
-      {
-        id: lesson.id,
-        title: lesson.title,
-        description: lesson.description,
-        publishedAt: lesson.published_at,
-        className: course.className,
-        subjectName: course.subjectName,
-        courseName: course.courseName,
-      },
-    ];
-  });
-}
-
 export async function getLessonDetails(
   supabase: SupabaseClient,
   lessonId: string,
@@ -539,12 +480,6 @@ export async function getLessonDetails(
   };
 }
 
-export type StudentClass = {
-  id: string;
-  name: string;
-  yearName: string;
-};
-
 export type StudentGrade = {
   id: string;
   title: string;
@@ -575,45 +510,165 @@ function scoreValue(value: number | string | null): number | null {
 }
 
 /** Active classes for the signed-in student. RLS limits enrollments to that student. */
-export async function getStudentClasses(
-  supabase: SupabaseClient,
-): Promise<StudentClass[]> {
-  const enrollmentResult = await supabase
-    .from("enrollments")
-    .select("class_id, academic_year_id")
-    .eq("status", "active")
-    .returns<{ class_id: string; academic_year_id: string }[]>();
-  const enrollments = unwrap("enrollments", enrollmentResult);
-  if (enrollments.length === 0) return [];
+/** One row of student_courses() (0046). */
+export type StudentCourseRow = {
+  course_id: string;
+  course_name: string | null;
+  class_id: string;
+  class_name: string;
+  subject_id: string;
+  subject_name: string;
+  term_id: string;
+  term_name: string;
+  term_start: string;
+  year_name: string;
+  lesson_count: number;
+};
 
-  const classIds = unique(enrollments.map((row) => row.class_id));
-  const yearIds = unique(enrollments.map((row) => row.academic_year_id));
-  const [classResult, yearResult] = await Promise.all([
-    supabase.from("classes").select("id, name").in("id", classIds).returns<NamedRow[]>(),
-    supabase
-      .from("academic_years")
-      .select("id, name")
-      .in("id", yearIds)
-      .returns<NamedRow[]>(),
-  ]);
-  const className = new Map(unwrap("classes", classResult).map((row) => [row.id, row.name]));
-  const yearName = new Map(
-    unwrap("academic_years", yearResult).map((row) => [row.id, row.name]),
-  );
+export type StudentClassGroup = {
+  classId: string;
+  className: string;
+  yearName: string;
+  subjects: {
+    subjectId: string;
+    subjectName: string;
+    courses: {
+      id: string;
+      name: string;
+      termName: string;
+      lessonCount: number;
+    }[];
+  }[];
+};
 
-  const seen = new Set<string>();
-  const classes: StudentClass[] = [];
-  for (const enrollment of enrollments) {
-    const key = `${enrollment.class_id}:${enrollment.academic_year_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    classes.push({
-      id: key,
-      name: className.get(enrollment.class_id) ?? "Class",
-      yearName: yearName.get(enrollment.academic_year_id) ?? "Year",
+/** At most this many pages of 100 courses are read for the Classes page. */
+const MAX_COURSE_PAGES = 5;
+
+/**
+ * Groups course rows, already sorted by class, subject and term in the database, into
+ * class -> subject -> courses, keeping that order.
+ */
+export function groupStudentCourses(rows: StudentCourseRow[]): StudentClassGroup[] {
+  const classes: StudentClassGroup[] = [];
+  for (const row of rows) {
+    let group = classes.find((item) => item.classId === row.class_id);
+    if (!group) {
+      group = { classId: row.class_id, className: row.class_name, yearName: row.year_name, subjects: [] };
+      classes.push(group);
+    }
+    let subject = group.subjects.find((item) => item.subjectId === row.subject_id);
+    if (!subject) {
+      subject = { subjectId: row.subject_id, subjectName: row.subject_name, courses: [] };
+      group.subjects.push(subject);
+    }
+    subject.courses.push({
+      id: row.course_id,
+      name: row.course_name || `${row.subject_name} · ${row.term_name}`,
+      termName: row.term_name,
+      lessonCount: Number(row.lesson_count) || 0,
     });
   }
-  return classes.sort((a, b) => a.name.localeCompare(b.name) || a.yearName.localeCompare(b.yearName));
+  return classes;
+}
+
+/**
+ * The student's classes, their subjects and courses (US-062), from student_courses(), which
+ * checks that the caller is an active student and returns only their own courses.
+ */
+export async function getStudentClasses(
+  supabase: SupabaseClient,
+): Promise<StudentClassGroup[]> {
+  const rows: StudentCourseRow[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_COURSE_PAGES; page += 1) {
+    const result = await supabase.rpc("student_courses", {
+      p_page_size: 100,
+      p_cursor: cursor,
+    });
+    if (result.error) throw new Error(`student_courses: ${result.error.message}`);
+    const answer = result.data as {
+      courses: StudentCourseRow[];
+      paging: { next_cursor: string | null };
+    };
+    rows.push(...answer.courses);
+    cursor = answer.paging.next_cursor;
+    if (!cursor) break;
+  }
+  return groupStudentCourses(rows);
+}
+
+export type StudentCourseLessons = {
+  course: {
+    id: string;
+    name: string;
+    className: string;
+    subjectName: string;
+    termName: string;
+  };
+  lessons: {
+    id: string;
+    title: string;
+    description: string | null;
+    publishedAt: string | null;
+  }[];
+  nextCursor: string | null;
+};
+
+/**
+ * One page of the published lessons of one of the student's courses, in the teacher's order
+ * (US-062). Null when the course is not the student's or does not exist.
+ */
+export async function getStudentCourseLessons(
+  supabase: SupabaseClient,
+  courseId: string,
+  cursor: string | null = null,
+): Promise<StudentCourseLessons | null> {
+  if (!isUuid(courseId)) return null;
+  const result = await supabase.rpc("student_course_lessons", {
+    p_course_id: courseId,
+    p_page_size: FEED_PAGE_SIZE,
+    p_cursor: cursor,
+  });
+  if (result.error) {
+    if (result.error.message.startsWith("not_found")) return null;
+    // A stale or edited ?cursor= in the address: show the first page instead of an error.
+    if (cursor && result.error.message.startsWith("invalid_cursor")) {
+      return getStudentCourseLessons(supabase, courseId, null);
+    }
+    throw new Error(`student_course_lessons: ${result.error.message}`);
+  }
+  const answer = result.data as {
+    course: {
+      course_id: string;
+      course_name: string | null;
+      class_name: string;
+      subject_name: string;
+      term_name: string;
+    };
+    lessons: {
+      id: string;
+      title: string;
+      description: string | null;
+      published_at: string | null;
+    }[];
+    paging: { next_cursor: string | null };
+  };
+  return {
+    course: {
+      id: answer.course.course_id,
+      name: answer.course.course_name || `${answer.course.subject_name} · ${answer.course.term_name}`,
+      className: answer.course.class_name,
+      subjectName: answer.course.subject_name,
+      termName: answer.course.term_name,
+    },
+    lessons: answer.lessons.map((lesson) => ({
+      id: lesson.id,
+      title: lesson.title,
+      description: lesson.description,
+      publishedAt: lesson.published_at,
+    })),
+    nextCursor: answer.paging.next_cursor,
+  };
 }
 
 /** Released grades for the signed-in student, grouped by class and subject. */
