@@ -65,7 +65,7 @@ describe("checkMaterialFile (US-046.1)", () => {
 });
 
 describe("materialKindFor", () => {
-  it("gives the kind the database expects (0035)", () => {
+  it("gives the kind the database expects (0044)", () => {
     expect(materialKindFor("application/pdf")).toBe("pdf");
     expect(materialKindFor("application/msword")).toBe("doc");
     expect(materialKindFor("application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("doc");

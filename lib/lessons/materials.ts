@@ -1,7 +1,7 @@
 /**
  * Lesson materials (US-046): which files can be attached, and the messages a teacher sees when something
  * is refused. The database repeats these rules (bucket types and size, kind/type match, video link rule,
- * 0007 / 0035), so a request that skips this code is still refused; this file is where the clear message comes from.
+ * 0007 / 0044), so a request that skips this code is still refused; this file is where the clear message comes from.
  */
 
 import { VIDEO_SITES_MESSAGE } from "./video-link";

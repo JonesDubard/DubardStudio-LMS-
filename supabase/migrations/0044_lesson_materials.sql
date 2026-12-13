@@ -1,4 +1,4 @@
--- 0035: lesson materials (US-046)
+-- 0044: lesson materials (US-046)
 --   1. sort_order        materials of a lesson have the numbers 1, 2, 3... with no repeats; a new one goes last
 --   2. video links       an https link from YouTube, Vimeo or Google Drive only (US-046.4)
 --   3. file type         a file attached as pdf / doc / image must really be that kind of file (US-046.1)
@@ -11,7 +11,7 @@
 --   - who can attach: School Admins, and teachers assigned to the lesson's course (the author, or any
 --     assigned teacher once the lesson is published). Students and parents only read materials of published
 --     lessons in their classes (0008). A student's submission file cannot become a material (0009).
---   tests/rls/0035_lesson_materials_tests.sql checks these too.
+--   tests/rls/0044_lesson_materials_tests.sql checks these too.
 --
 -- Image sizes (US-046.2) are not part of this migration: Supabase image transformations need the Pro plan.
 --
@@ -42,7 +42,7 @@ BEGIN
   IF to_regprocedure('public.clamp_page_size(integer)') IS NULL THEN missing := missing || '0021 (clamp_page_size)'::text; END IF;
   IF to_regprocedure('public.lesson_materials_before_write()') IS NULL THEN missing := missing || '0009 (lesson_materials_before_write)'::text; END IF;
   IF array_length(missing, 1) > 0 THEN
-    RAISE EXCEPTION '0035 needs these applied first: %', array_to_string(missing, ', ');
+    RAISE EXCEPTION '0044 needs these applied first: %', array_to_string(missing, ', ');
   END IF;
 END $$;
 
@@ -117,7 +117,7 @@ BEGIN
   IF bad = 0 THEN
     ALTER TABLE public.lesson_materials VALIDATE CONSTRAINT lesson_materials_video_link_ok;
   ELSE
-    RAISE NOTICE '0035: % saved video link(s) do not follow the new rule; they stay, new and changed links are checked', bad;
+    RAISE NOTICE '0044: % saved video link(s) do not follow the new rule; they stay, new and changed links are checked', bad;
   END IF;
 END $$;
 
