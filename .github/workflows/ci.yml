@@ -37,6 +37,11 @@ jobs:
           for f in tests/rls/0*.sql; do
             psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$f"
           done
+      - name: Isolation tests between schools, every table and file storage (NF-04b)
+        run: |
+          for f in tests/rls/isolation/*.sql; do
+            psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$f"
+          done
 
   functions:
     runs-on: ubuntu-latest
