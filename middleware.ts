@@ -16,6 +16,7 @@ export async function middleware(request: NextRequest) {
   return updateSession(request, requestHeaders);
 }
 
+// TODO: Remove this once we have a proper email provider
 export const config = {
   matcher: [
     "/((?!_next/static|_next/image|favicon.ico|sw\\.js|sw\\.js\\.map|offline\\.html|manifest\\.webmanifest|manifest\\.json|workbox-|swe-worker-|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
