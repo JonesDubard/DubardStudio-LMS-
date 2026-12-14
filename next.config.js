@@ -4,9 +4,10 @@ const path = require("path");
 const nextConfig = {
   // A package-lock.json exists in the parent folder. Pin tracing to this app.
   outputFileTracingRoot: path.join(__dirname),
-  // Profile photos (2 MB) go through a server action; the default limit is 1 MB.
+  // Server actions carry uploads: profile photos (2 MB) and lesson files (10 MB).
+  // The default limit is 1 MB. Each action still checks its own size limit.
   experimental: {
-    serverActions: { bodySizeLimit: "3mb" },
+    serverActions: { bodySizeLimit: "11mb" },
   },
   // Lets http://pilotschool.localhost:3000 reach the dev server.
   allowedDevOrigins: ["*.localhost"],
