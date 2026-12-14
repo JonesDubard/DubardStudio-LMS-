@@ -186,6 +186,7 @@ SELECT rls_test.name_it('Inv', rls_test.put('invitations', jsonb_build_object('t
          'email', 'new.student@nf04b-a.test', 'token_hash', md5('nf04b'), 'invited_by', rls_test.id('a_admin'))));
 SELECT rls_test.put('pending_parent_links', jsonb_build_object('tenant_id', rls_test.id('a'), 'student_invitation_id', rls_test.id('Inv'), 'parent_id', rls_test.id('a_parent')));
 INSERT INTO public.school_setup_skips (tenant_id, step) VALUES (rls_test.id('a'), 'branding');
+INSERT INTO public.login_handle_seq (tenant_id, next_value) VALUES (rls_test.id('a'), 1);
 INSERT INTO public.audit_log (tenant_id, actor_kind, action, resource_type) VALUES (rls_test.id('a'), 'system', 'nf04b.test', 'test');
 \o
 
