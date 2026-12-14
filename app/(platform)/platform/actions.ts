@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -77,6 +78,38 @@ function inviteError(code: string): string {
 
 const INVITE_NOT_SENT =
   "The school was created, but the invite email did not go out. Use Resend invite.";
+
+function inviteWarningMessage(errorCode: string): string {
+  if (process.env.NODE_ENV === "development") {
+    return `${INVITE_NOT_SENT} (${errorCode})`;
+  }
+  return INVITE_NOT_SENT;
+}
+
+function reportInviteEmailFailure(fields: {
+  event: string;
+  tenant_id: string;
+  invite_email: string;
+  error: string;
+}): void {
+  const payload = {
+    ...fields,
+    provider: "resend" as const,
+  };
+  console.error(JSON.stringify(payload));
+  Sentry.captureMessage(fields.event, {
+    level: "error",
+    tags: {
+      provider: "resend",
+      tenant_id: fields.tenant_id,
+      error_code: fields.error.slice(0, 120),
+    },
+    extra: {
+      invite_email: fields.invite_email,
+      error: fields.error,
+    },
+  });
+}
 
 function schoolChangeError(message: string, fallback: string): string {
   if (message.includes("school_not_found")) return "That school was not found.";
@@ -168,11 +201,32 @@ export async function createTenant(input: {
   revalidatePath("/platform/tenants");
 
   if (!invite.ok) {
-    console.error("first School Admin invite refused", invite.code);
-    return { ok: true, id: created.data, inviteSent: false, inviteWarning: INVITE_NOT_SENT };
+    reportInviteEmailFailure({
+      event: "school_admin_invite_refused",
+      tenant_id: created.data,
+      invite_email: parsed.data.contactEmail,
+      error: invite.code,
+    });
+    return {
+      ok: true,
+      id: created.data,
+      inviteSent: false,
+      inviteWarning: inviteWarningMessage(invite.code),
+    };
   }
   if (!invite.sent) {
-    return { ok: true, id: created.data, inviteSent: false, inviteWarning: INVITE_NOT_SENT };
+    reportInviteEmailFailure({
+      event: "school_admin_invite_email_failed",
+      tenant_id: created.data,
+      invite_email: parsed.data.contactEmail,
+      error: invite.emailError,
+    });
+    return {
+      ok: true,
+      id: created.data,
+      inviteSent: false,
+      inviteWarning: inviteWarningMessage(invite.emailError),
+    };
   }
   return { ok: true, id: created.data, inviteSent: true };
 }
@@ -186,12 +240,42 @@ export async function resendFirstAdminInvite(
   const session = await requirePlatformAdmin();
   if (isDenied(session)) return session;
 
+  const openInvite = await session.admin
+    .from("invitations")
+    .select("email")
+    .eq("tenant_id", tenantId)
+    .eq("role", "school_admin")
+    .eq("status", "pending")
+    .limit(1)
+    .maybeSingle<{ email: string }>();
+  const inviteEmail = openInvite.data?.email ?? "";
+
   const result = await resendSchoolAdminInvite(tenantId, {
     db: session.admin,
     read: session.admin,
   });
-  if (!result.ok) return fail(inviteError(result.code));
-  if (!result.sent) return fail("The email did not go out. Try again in a moment.");
+  if (!result.ok) {
+    reportInviteEmailFailure({
+      event: "school_admin_invite_resend_refused",
+      tenant_id: tenantId,
+      invite_email: inviteEmail,
+      error: result.code,
+    });
+    return fail(inviteError(result.code));
+  }
+  if (!result.sent) {
+    reportInviteEmailFailure({
+      event: "school_admin_invite_resend_email_failed",
+      tenant_id: tenantId,
+      invite_email: inviteEmail,
+      error: result.emailError,
+    });
+    const message =
+      process.env.NODE_ENV === "development"
+        ? `The email did not go out. Try again in a moment. (${result.emailError})`
+        : "The email did not go out. Try again in a moment.";
+    return fail(message);
+  }
 
   revalidatePath(`/platform/tenants/${tenantId}`);
   return { ok: true, id: result.invitationId, inviteSent: true };
