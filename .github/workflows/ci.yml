@@ -21,6 +21,12 @@ jobs:
   db:
     runs-on: ubuntu-latest
     steps:
+      # Supabase local ports (5432x) sit inside Linux's ephemeral source-port
+      # range. Outbound connections on the runner (image pulls, etc.) can hold
+      # one and then `supabase db start` fails with EADDRINUSE. Reserve them
+      # before any network work so Docker can still bind them explicitly.
+      - name: Reserve Supabase local ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
