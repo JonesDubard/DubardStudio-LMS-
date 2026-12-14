@@ -1,4 +1,4 @@
--- 0046 (US-062): a student browses their classes, subjects and courses, and the published lessons
+-- 0046: a student browses their classes, subjects and courses, and the published lessons
 -- of a course, to find older lessons.
 --
 --   student_courses(p_page_size, p_cursor)
