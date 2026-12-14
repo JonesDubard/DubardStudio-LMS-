@@ -97,7 +97,7 @@ export function BottomNav() {
         aria-label="Student"
         className={mobileDock}
       >
-        <div className="mx-auto grid w-full grid-cols-5">
+        <div className="mx-auto grid w-full grid-cols-6">
           {items.map((item) => {
             const active = item.active(pathname);
             const Icon = item.icon;

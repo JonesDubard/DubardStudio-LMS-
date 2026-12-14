@@ -5,7 +5,8 @@
 --     { "courses": [ {course_id, course_name, class_id, class_name, subject_id, subject_name,
 --                     term_id, term_name, term_start, year_name, lesson_count} ],
 --       "paging": {page_size, next_cursor} }
---     Sorted by class, subject, term start, then id, so the page can group them as they come.
+--     Paged by course id, which never changes, so renaming a class or subject between two pages
+--     can't skip or repeat a course. The app sorts by class, subject and term after reading.
 --
 --   student_course_lessons(p_course_id, p_page_size, p_cursor)
 --     { "course": {course_id, course_name, class_name, subject_name, term_name},
@@ -50,34 +51,24 @@ DECLARE
   v_size integer := public.clamp_page_size(p_page_size);
   v_courses uuid[];
   v_cursor jsonb;
-  v_after_class text;
-  v_after_subject text;
-  v_after_start date;
   v_after_id uuid;
   v_rows jsonb := '[]'::jsonb;
   v_n integer := 0;
   v_more boolean := false;
-  v_last record;
+  v_last_id uuid;
   r record;
   v_next text;
 BEGIN
-  -- Cursor: the sort key of the last course of the previous page.
-  -- {"cl": class name, "su": subject name, "ts": term start, "i": course id, "d": "courses"}
+  -- Cursor: the id of the last course of the previous page. {"i": course id, "d": "courses"}
   IF nullif(p_cursor, '') IS NOT NULL THEN
     BEGIN
       v_cursor := convert_from(
         decode(translate(p_cursor, '-_', '+/') || repeat('=', (4 - length(p_cursor) % 4) % 4), 'base64'),
         'UTF8')::jsonb;
       IF v_cursor ->> 'd' IS DISTINCT FROM 'courses'
-         OR jsonb_typeof(v_cursor -> 'cl') IS DISTINCT FROM 'string'
-         OR jsonb_typeof(v_cursor -> 'su') IS DISTINCT FROM 'string'
-         OR coalesce(v_cursor ->> 'ts', '') !~ '^\d{4}-\d{2}-\d{2}$'
          OR coalesce(v_cursor ->> 'i', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
         RAISE EXCEPTION 'bad cursor';
       END IF;
-      v_after_class := v_cursor ->> 'cl';
-      v_after_subject := v_cursor ->> 'su';
-      v_after_start := (v_cursor ->> 'ts')::date;
       v_after_id := (v_cursor ->> 'i')::uuid;
     EXCEPTION WHEN OTHERS THEN
       RAISE EXCEPTION 'invalid_cursor: cursor is not valid' USING ERRCODE = 'check_violation';
@@ -102,15 +93,14 @@ BEGIN
     JOIN public.academic_years y ON y.id = t.academic_year_id AND y.tenant_id = t.tenant_id
     WHERE c.tenant_id = v_tenant
       AND c.id = ANY (v_courses)
-      AND (v_after_id IS NULL
-           OR (cl.name, s.name, t.start_date, c.id) > (v_after_class, v_after_subject, v_after_start, v_after_id))
-    ORDER BY cl.name, s.name, t.start_date, c.id
+      AND (v_after_id IS NULL OR c.id > v_after_id)
+    ORDER BY c.id
     LIMIT v_size + 1
   LOOP
     v_n := v_n + 1;
     IF v_n <= v_size THEN
       v_rows := v_rows || to_jsonb(r);
-      v_last := r;
+      v_last_id := r.course_id;
     ELSE
       v_more := true;
     END IF;
@@ -118,9 +108,7 @@ BEGIN
 
   IF v_more THEN
     v_next := rtrim(translate(replace(encode(convert_to(jsonb_build_object(
-      'cl', v_last.class_name, 'su', v_last.subject_name,
-      'ts', to_char(v_last.term_start, 'YYYY-MM-DD'), 'i', v_last.course_id,
-      'd', 'courses')::text, 'UTF8'), 'base64'), E'\n', ''), '+/', '-_'), '=');
+      'i', v_last_id, 'd', 'courses')::text, 'UTF8'), 'base64'), E'\n', ''), '+/', '-_'), '=');
   END IF;
 
   RETURN jsonb_build_object(

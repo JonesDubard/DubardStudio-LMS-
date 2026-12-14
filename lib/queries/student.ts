@@ -541,16 +541,26 @@ export type StudentClassGroup = {
   }[];
 };
 
-/** At most this many pages of 100 courses are read for the Classes page. */
+/**
+ * At most this many pages of 100 courses are read for the Classes page. A student has a few classes
+ * with about 10 subjects and 3 terms each, so 500 is far above any real list; it only stops a runaway loop.
+ */
 const MAX_COURSE_PAGES = 5;
 
 /**
- * Groups course rows, already sorted by class, subject and term in the database, into
- * class -> subject -> courses, keeping that order.
+ * Sorts course rows by class, subject and term (the database pages them by id, which never changes),
+ * then groups them into class -> subject -> courses.
  */
 export function groupStudentCourses(rows: StudentCourseRow[]): StudentClassGroup[] {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      a.class_name.localeCompare(b.class_name) ||
+      a.subject_name.localeCompare(b.subject_name) ||
+      a.term_start.localeCompare(b.term_start) ||
+      a.course_id.localeCompare(b.course_id),
+  );
   const classes: StudentClassGroup[] = [];
-  for (const row of rows) {
+  for (const row of sorted) {
     let group = classes.find((item) => item.classId === row.class_id);
     if (!group) {
       group = { classId: row.class_id, className: row.class_name, yearName: row.year_name, subjects: [] };
@@ -574,10 +584,11 @@ export function groupStudentCourses(rows: StudentCourseRow[]): StudentClassGroup
 /**
  * The student's classes, their subjects and courses (US-062), from student_courses(), which
  * checks that the caller is an active student and returns only their own courses.
+ * `enrolled` tells "in a class, but it has no courses yet" apart from "in no class".
  */
 export async function getStudentClasses(
   supabase: SupabaseClient,
-): Promise<StudentClassGroup[]> {
+): Promise<{ enrolled: boolean; classes: StudentClassGroup[] }> {
   const rows: StudentCourseRow[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_COURSE_PAGES; page += 1) {
@@ -594,7 +605,14 @@ export async function getStudentClasses(
     cursor = answer.paging.next_cursor;
     if (!cursor) break;
   }
-  return groupStudentCourses(rows);
+  if (rows.length > 0) return { enrolled: true, classes: groupStudentCourses(rows) };
+
+  const enrollments = await supabase
+    .from("enrollments")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "active");
+  if (enrollments.error) throw new Error(`enrollments: ${enrollments.error.message}`);
+  return { enrolled: (enrollments.count ?? 0) > 0, classes: [] };
 }
 
 export type StudentCourseLessons = {

@@ -29,12 +29,13 @@ function row(
 }
 
 describe("groupStudentCourses", () => {
-  it("groups rows into class, subject and courses, keeping the database order", () => {
+  it("sorts by class, subject and term, then groups (the database pages by id, in any order)", () => {
+    const term2 = { ...row("c3", "7A", "Maths", "Term 2", 0), term_start: "2027-01-10" };
     const groups = groupStudentCourses([
-      row("c1", "7A", "Art", "Term 1", 2),
-      row("c2", "7A", "Maths", "Term 1", 5),
-      row("c3", "7A", "Maths", "Term 2", 0),
       row("c4", "8B", "Science", "Term 1", 1, "Biology basics"),
+      term2,
+      row("c2", "7A", "Maths", "Term 1", 5),
+      row("c1", "7A", "Art", "Term 1", 2),
     ]);
     expect(groups.map((g) => g.className)).toEqual(["7A", "8B"]);
     expect(groups[0].yearName).toBe("2026/27");

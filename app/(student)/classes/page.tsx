@@ -17,14 +17,20 @@ function lessonCountLabel(count: number): string {
 
 export default async function StudentClassesPage() {
   const supabase = await createClient();
-  const classes = await getStudentClasses(supabase);
+  const { enrolled, classes } = await getStudentClasses(supabase);
 
   return (
     <>
       <PageHeader variant="section" eyebrow="Student" title="Classes" />
       <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-8">
-        {classes.length === 0 ? (
+        {!enrolled ? (
           <EmptyState icon={School} title="You are not enrolled in any classes yet." />
+        ) : classes.length === 0 ? (
+          <EmptyState
+            icon={School}
+            title="Your classes have no courses yet."
+            description="Your teachers have not set up courses for this term. Check back soon."
+          />
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {classes.map((item) => (
@@ -46,9 +52,9 @@ export default async function StudentClassesPage() {
                               href={`/classes/courses/${course.id}`}
                               className="flex min-h-11 flex-col justify-center rounded-lg border border-line px-3 py-2 text-sm hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                             >
-                              <span className="font-medium text-ink">{course.termName}</span>
+                              <span className="font-medium text-ink">{course.name}</span>
                               <span className="text-xs text-ink-secondary">
-                                {lessonCountLabel(course.lessonCount)}
+                                {course.termName} · {lessonCountLabel(course.lessonCount)}
                               </span>
                             </Link>
                           </li>

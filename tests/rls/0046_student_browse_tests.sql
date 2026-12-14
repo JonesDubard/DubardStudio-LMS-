@@ -5,8 +5,8 @@
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
 -- What is checked, by task:
---   US-062.1  student_courses(): the student's courses with class, subject, term and lesson count, sorted
---             by class, subject and term, paged; student_course_lessons(): published lessons of one of
+--   US-062.1  student_courses(): the student's courses with class, subject, term and lesson count, paged
+--             by course id (a rename between pages can't skip or repeat one); student_course_lessons(): published lessons of one of
 --             those courses in the teacher's order, paged
 --   US-062.2  only classes the student is in (not another class, another year or another school);
 --             drafts and archived lessons are hidden; another course's id answers not_found;
@@ -108,6 +108,11 @@ CREATE FUNCTION rls_test.names(answer jsonb, list text, idf text DEFAULT 'id') R
   LEFT JOIN rls_test.ids i ON i.id = (e.x ->> idf)::uuid
 $$;
 
+-- The same names, sorted, for lists whose order is not part of the check.
+CREATE FUNCTION rls_test.sorted(names text) RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(x, ',' ORDER BY x), '') FROM unnest(string_to_array(nullif(names, ''), ',')) AS x
+$$;
+
 -- Walk every page of a course's lessons; "<pages>:<lessons>:<distinct lessons>".
 CREATE FUNCTION rls_test.walk_lessons(course text, size integer) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
@@ -126,7 +131,7 @@ BEGIN
   RETURN pages || ':' || cardinality(ids) || ':' || (SELECT count(DISTINCT u) FROM unnest(ids) u);
 END $$;
 
--- Walk every page of the student's courses; "<pages>:<course names in order>".
+-- Walk every page of the student's courses; "<pages>:<course names, sorted>".
 CREATE FUNCTION rls_test.walk_courses(size integer) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   cur text := NULL;
@@ -141,7 +146,7 @@ BEGIN
     cur := ans -> 'paging' ->> 'next_cursor';
     EXIT WHEN cur IS NULL OR pages > 200;
   END LOOP;
-  RETURN pages || ':' || all_names;
+  RETURN pages || ':' || rls_test.sorted(all_names);
 END $$;
 
 -- A lesson made by the owner, published (or not) a given time ago.
@@ -282,8 +287,8 @@ UPDATE public.lessons SET sort_order = 0 WHERE id IN (rls_test.id('LD'), rls_tes
 SELECT rls_test.act('s1', 'a', '["student"]') \gset
 SELECT public.student_courses() AS c1 \gset
 
-SELECT rls_test.is('courses: only Class 1 courses of this year, by class, subject, then term',
-  rls_test.names(:'c1'::jsonb, 'courses', 'course_id'), 'co4,co1,co5');
+SELECT rls_test.is('courses: only Class 1 courses of this year',
+  rls_test.sorted(rls_test.names(:'c1'::jsonb, 'courses', 'course_id')), 'co1,co4,co5');
 SELECT rls_test.is('a course row has its class, subject, term and year',
   (SELECT x ->> 'class_name' || '|' || (x ->> 'subject_name') || '|' || ((x ->> 'term_name') IS NOT NULL)::text || '|' || ((x ->> 'year_name') IS NOT NULL)::text
    FROM jsonb_array_elements(:'c1'::jsonb -> 'courses') x WHERE x ->> 'course_id' = rls_test.id('co1')::text),
@@ -292,7 +297,23 @@ SELECT rls_test.is('lesson_count counts published lessons only (3 in Maths T1, n
   (SELECT x ->> 'lesson_count' FROM jsonb_array_elements(:'c1'::jsonb -> 'courses') x WHERE x ->> 'course_id' = rls_test.id('co1')::text), '3');
 SELECT rls_test.is('page size defaults to 20 and there is no next page',
   (:'c1'::jsonb -> 'paging' ->> 'page_size') || '|' || coalesce(:'c1'::jsonb -> 'paging' ->> 'next_cursor', 'none'), '20|none');
-SELECT rls_test.is('courses one a page: 3 pages, same order', rls_test.walk_courses(1), '3:co4,co1,co5');
+SELECT rls_test.is('courses one a page: 3 pages, each course once', rls_test.walk_courses(1), '3:co1,co4,co5');
+SELECT rls_test.is('a page size below 1 counts as 1', jsonb_array_length(public.student_courses(0) -> 'courses')::text, '1');
+
+-- Renaming the class and a subject between two pages neither skips nor repeats a course.
+SELECT public.student_courses(1) AS cpage1 \gset
+SELECT rls_test.owner() \gset
+UPDATE public.classes SET name = 'AAA renamed' WHERE id = rls_test.id('C1');
+UPDATE public.subjects SET name = 'ZZZ renamed' WHERE id = rls_test.id('Maths');
+SELECT rls_test.act('s1', 'a', '["student"]') \gset
+SELECT rls_test.is('a rename between pages: the other two courses still come, once each',
+  rls_test.sorted(rls_test.names(:'cpage1'::jsonb, 'courses', 'course_id') || ',' ||
+    rls_test.names(public.student_courses(5, :'cpage1'::jsonb -> 'paging' ->> 'next_cursor'), 'courses', 'course_id')),
+  'co1,co4,co5');
+SELECT rls_test.owner() \gset
+UPDATE public.classes SET name = 'Class 1' WHERE id = rls_test.id('C1');
+UPDATE public.subjects SET name = 'Maths' WHERE id = rls_test.id('Maths');
+SELECT rls_test.act('s1', 'a', '["student"]') \gset
 
 SELECT public.student_course_lessons(rls_test.id('co1')) AS l1 \gset
 SELECT rls_test.is('lessons of a course: published only, in the teacher''s order',
@@ -344,7 +365,8 @@ SELECT rls_test.act('t1', 'a', '["teacher"]') \gset
 SELECT rls_test.refused('a teacher is refused (courses)', 'SELECT public.student_courses()', 'not_student');
 SELECT rls_test.refused('a teacher is refused (lessons)', format('SELECT public.student_course_lessons(%L)', rls_test.id('co1')), 'not_student');
 SELECT rls_test.act('p1', 'a', '["parent"]') \gset
-SELECT rls_test.refused('a parent is refused', 'SELECT public.student_courses()', 'not_student');
+SELECT rls_test.refused('a parent is refused (courses)', 'SELECT public.student_courses()', 'not_student');
+SELECT rls_test.refused('a parent is refused (lessons)', format('SELECT public.student_course_lessons(%L)', rls_test.id('co1')), 'not_student');
 SELECT rls_test.act('s4', 'a', '["student"]') \gset
 SELECT rls_test.refused('a removed student with a token that is still valid is refused', 'SELECT public.student_courses()', 'not_student');
 SELECT rls_test.refused('a removed student cannot open lessons', format('SELECT public.student_course_lessons(%L)', rls_test.id('co1')), 'not_student');
@@ -384,6 +406,9 @@ SELECT rls_test.is('7 a page (cuts through lessons with the same sort_order): 22
 SELECT (public.student_course_lessons(rls_test.id('co1'), 2)) -> 'paging' ->> 'next_cursor' AS co1_cursor \gset
 SELECT rls_test.refused('a cursor from another course is refused',
   format('SELECT public.student_course_lessons(%L, 2, %L)', rls_test.id('co4'), :'co1_cursor'), 'invalid_cursor');
+SELECT public.student_courses(1) -> 'paging' ->> 'next_cursor' AS courses_cursor \gset
+SELECT rls_test.refused('a courses cursor is refused by student_course_lessons()',
+  format('SELECT public.student_course_lessons(%L, 2, %L)', rls_test.id('co1'), :'courses_cursor'), 'invalid_cursor');
 SELECT rls_test.refused('a lessons cursor is refused by student_courses()',
   format('SELECT public.student_courses(2, %L)', :'co1_cursor'), 'invalid_cursor');
 SELECT rls_test.refused('a cursor that is not ours is refused (lessons)',
