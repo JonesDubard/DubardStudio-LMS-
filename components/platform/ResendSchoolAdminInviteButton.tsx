@@ -17,16 +17,25 @@ export function ResendSchoolAdminInviteButton({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function onClick() {
+    if (pending) return;
     setPending(true);
     setMessage(null);
-    const result = await resendSchoolAdminInviteById(tenantId, invitationId);
-    setPending(false);
-    setMessage(
-      result.ok
-        ? { ok: true, text: result.notice ?? "Invite sent again." }
-        : { ok: false, text: result.error },
-    );
-    if (result.ok) router.refresh();
+    try {
+      const result = await resendSchoolAdminInviteById(tenantId, invitationId);
+      setMessage(
+        result.ok
+          ? { ok: true, text: result.notice ?? "Invite sent again." }
+          : { ok: false, text: result.error },
+      );
+      if (result.ok) router.refresh();
+    } catch {
+      setMessage({
+        ok: false,
+        text: "The email did not go out. Try again in a moment.",
+      });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (

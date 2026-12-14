@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InvitePersonForm } from "@/components/admin/InvitePersonForm";
+import { CreatePersonForm } from "@/components/admin/CreatePersonForm";
 import { ParentChildLinkPanel } from "@/components/admin/ParentChildLinkPanel";
 import { PendingInvites } from "@/components/admin/PendingInvites";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
+import { ResetPersonPasswordButton } from "@/components/admin/ResetPersonPasswordButton";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { listPeople } from "@/lib/queries/people";
 import { createClient } from "@/lib/supabase/server";
@@ -57,13 +58,13 @@ export default async function AdminParentsPage({
         <PeopleSubNav />
 
         <section className={`${surfaceCard} p-5`}>
-          <h2 className="text-lg font-semibold">Invite a parent</h2>
+          <h2 className="text-lg font-semibold">Add a parent</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Sends an invite email. A parent who is already in your school needs no new invite:
-            select them below and link the child.
+            With an email we send an invite. Without an email we create a Login ID and claim code.
+            A parent already in your school needs no new invite: select them below and link the child.
           </p>
           <div className="mt-4">
-            <InvitePersonForm role="parent" />
+            <CreatePersonForm role="parent" />
           </div>
         </section>
 
@@ -95,7 +96,23 @@ export default async function AdminParentsPage({
                         <p className={active ? "font-semibold" : "font-medium"}>{parent.name}</p>
                         <StatusBadge label={parent.status.toUpperCase()} />
                       </div>
-                      <p className="mt-1 text-sm text-ink-secondary">{parent.email}</p>
+                      <p className="mt-1 font-mono text-sm text-ink-secondary">
+                        {parent.loginHandle || parent.email || "—"}
+                      </p>
+                      {parent.loginHandle && parent.email ? (
+                        <p className="mt-0.5 text-xs text-ink-muted">{parent.email}</p>
+                      ) : null}
+                      {parent.isHandleOnly ? (
+                        <div
+                          className="mt-2"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                          }}
+                        >
+                          <ResetPersonPasswordButton profileId={parent.id} />
+                        </div>
+                      ) : null}
                     </Link>
                   );
                 })
@@ -106,12 +123,12 @@ export default async function AdminParentsPage({
           <ParentChildLinkPanel
             parentId={selected?.id ?? null}
             parentName={selected?.name ?? "No parent selected"}
-            parentEmail={selected?.email ?? ""}
+            parentEmail={selected?.email || selected?.loginHandle || ""}
             linkedChildren={linked}
             students={students.map((student) => ({
               id: student.id,
               name: student.name,
-              email: student.email,
+              email: student.email || student.loginHandle || "",
             }))}
           />
         </div>

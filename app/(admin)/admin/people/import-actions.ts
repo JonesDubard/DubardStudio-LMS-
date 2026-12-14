@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import Papa from "papaparse";
 import { z } from "zod";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
+import { assertNotSyntheticEmail } from "@/lib/auth/synthetic-email";
 import {
   existingPeople,
   reasonText,
@@ -174,7 +175,10 @@ async function readAndCheck(role: ImportRole, formData: FormData): Promise<Check
     }
     seen.add(email);
     if (role === "student" && parentEmail) {
-      if (!emailSchema.safeParse(parentEmail).success) {
+      if (
+        !emailSchema.safeParse(parentEmail).success ||
+        assertNotSyntheticEmail(parentEmail)
+      ) {
         notes.push({ row: rowNumber, email, ok: true, message: reasonText("invalid_parent_email") });
       } else if (parentEmail === email) {
         notes.push({ row: rowNumber, email, ok: true, message: reasonText("parent_email_is_student_email") });
@@ -235,6 +239,8 @@ function validateRow(input: {
 }): string | null {
   if (!input.firstName || !input.lastName) return "First name and last name are required.";
   if (!emailSchema.safeParse(input.email).success) return "Enter a valid email address.";
+  const reserved = assertNotSyntheticEmail(input.email);
+  if (reserved) return reserved;
   if (input.seen.has(input.email)) return "That email is repeated in this file.";
 
   if (input.role === "teacher") {

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthError, AuthField, AuthSubmit } from "@/components/auth/AuthField";
+import { resolveLoginIdentifier } from "@/app/(auth)/login/resolve-actions";
 import { homePathFromAccessToken } from "@/lib/auth/home-path";
 import { createClient } from "@/lib/supabase/client";
 
 export function LoginForm({ schoolName }: { schoolName: string | null }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -19,9 +20,16 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
     setError(null);
     setPending(true);
 
+    const resolved = await resolveLoginIdentifier(identifier);
+    if (!resolved.ok) {
+      setError(resolved.error);
+      setPending(false);
+      return;
+    }
+
     const supabase = createClient();
     const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email,
+      email: resolved.email,
       password,
     });
 
@@ -45,12 +53,12 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
       </h1>
       {error ? <AuthError>{error}</AuthError> : null}
       <AuthField
-        id="email"
-        label="Email"
-        type="email"
+        id="identifier"
+        label="Email or Login ID"
+        type="text"
         autoComplete="username"
-        value={email}
-        onChange={setEmail}
+        value={identifier}
+        onChange={setIdentifier}
         className="auth-field"
       />
       <AuthField
@@ -69,6 +77,13 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
           className="underline underline-offset-2 transition-colors hover:text-brand-primary"
         >
           Forgot password
+        </Link>
+        {" · "}
+        <Link
+          href="/claim"
+          className="underline underline-offset-2 transition-colors hover:text-brand-primary"
+        >
+          Claim account
         </Link>
       </p>
     </form>

@@ -11,7 +11,9 @@ import { getClasses, getSubjects } from "@/lib/queries/academic";
 import { listPeople } from "@/lib/queries/people";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
-import { InviteTeacherForm } from "./InviteTeacherForm";
+import { CreatePersonForm } from "@/components/admin/CreatePersonForm";
+import { ResetPersonPasswordButton } from "@/components/admin/ResetPersonPasswordButton";
+import { isSyntheticEmail } from "@/lib/auth/synthetic-email";
 import { ResendTeacherInviteButton } from "./ResendTeacherInviteButton";
 
 export const metadata: Metadata = {
@@ -121,21 +123,22 @@ export default async function AdminTeachersPage() {
         </div>
 
         <section className={`${surfaceCard} p-5`}>
-          <h2 className="text-lg font-semibold">Invite a teacher</h2>
+          <h2 className="text-lg font-semibold">Add a teacher</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            We email them a link to join your school. The link works for 7 days.
+            With an email we send an invite link. Without an email we create a Login ID
+            and a one-time claim code you can print.
           </p>
           <div className="mt-4">
-            <InviteTeacherForm />
+            <CreatePersonForm role="teacher" />
           </div>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold tracking-tight text-ink">Active teachers</h2>
+          <h2 className="text-sm font-semibold tracking-tight text-ink">Teachers</h2>
           <DataTable
             columns={[
               { key: "name", header: "Name" },
-              { key: "email", header: "Email" },
+              { key: "login", header: "Login" },
               { key: "classes", header: "Classes" },
               { key: "status", header: "Status" },
               { key: "actions", header: "Actions" },
@@ -146,7 +149,18 @@ export default async function AdminTeachersPage() {
                 <span key="name" className="font-medium">
                   {teacher.name}
                 </span>,
-                teacher.email,
+                <span key="login" className="text-sm">
+                  {teacher.loginHandle ? (
+                    <>
+                      <span className="font-mono">{teacher.loginHandle}</span>
+                      {teacher.email ? (
+                        <span className="mt-0.5 block text-ink-secondary">{teacher.email}</span>
+                      ) : null}
+                    </>
+                  ) : (
+                    teacher.email || "—"
+                  )}
+                </span>,
                 (assignmentsByTeacher.get(teacher.id) ?? [])
                   .map((row) => row.label)
                   .join(", ") || "Not assigned",
@@ -168,6 +182,9 @@ export default async function AdminTeachersPage() {
                     fieldName="Class and subject"
                     unassign={unassignTeacherClass}
                   />
+                  {teacher.isHandleOnly ? (
+                    <ResetPersonPasswordButton profileId={teacher.id} />
+                  ) : null}
                 </span>,
               ],
             }))}
@@ -182,7 +199,9 @@ export default async function AdminTeachersPage() {
               { key: "status", header: "Status" },
               { key: "actions", header: "Actions" },
             ]}
-            rows={pending.map((invite) => ({
+            rows={pending
+              .filter((invite) => invite.email && !isSyntheticEmail(invite.email))
+              .map((invite) => ({
               id: invite.id,
               cells: [
                 invite.email ?? "No email",

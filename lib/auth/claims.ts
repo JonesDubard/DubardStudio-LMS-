@@ -4,12 +4,15 @@ export type AccessTokenClaims = {
   /** First role, for callers that still expect one value. */
   app_role: string | null;
   tenantId: string | null;
+  /** From custom_access_token_hook — claim-code / reset users must set a password. */
+  mustChangePassword: boolean;
 };
 
 const EMPTY: AccessTokenClaims = {
   app_roles: [],
   app_role: null,
   tenantId: null,
+  mustChangePassword: false,
 };
 
 function readRoles(payload: Record<string, unknown>): string[] {
@@ -36,7 +39,13 @@ export function readAccessTokenClaims(accessToken: string): AccessTokenClaims {
     const app_roles = readRoles(payload);
     const tenantId =
       typeof payload.tenant_id === "string" ? payload.tenant_id : null;
-    return { app_roles, app_role: app_roles[0] ?? null, tenantId };
+    const mustChangePassword = payload.must_change_password === true;
+    return {
+      app_roles,
+      app_role: app_roles[0] ?? null,
+      tenantId,
+      mustChangePassword,
+    };
   } catch {
     return EMPTY;
   }

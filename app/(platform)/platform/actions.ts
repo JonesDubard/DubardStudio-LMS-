@@ -97,18 +97,22 @@ function reportInviteEmailFailure(fields: {
     provider: "resend" as const,
   };
   console.error(JSON.stringify(payload));
-  Sentry.captureMessage(fields.event, {
-    level: "error",
-    tags: {
-      provider: "resend",
-      tenant_id: fields.tenant_id,
-      error_code: fields.error.slice(0, 120),
-    },
-    extra: {
-      invite_email: fields.invite_email,
-      error: fields.error,
-    },
-  });
+  try {
+    Sentry.captureMessage(fields.event, {
+      level: "error",
+      tags: {
+        provider: "resend",
+        tenant_id: fields.tenant_id,
+        error_code: fields.error.slice(0, 120),
+      },
+      extra: {
+        invite_email: fields.invite_email,
+        error: fields.error,
+      },
+    });
+  } catch {
+    // Observability must never block or break the invite action.
+  }
 }
 
 function schoolChangeError(message: string, fallback: string): string {
@@ -240,45 +244,56 @@ export async function resendFirstAdminInvite(
   const session = await requirePlatformAdmin();
   if (isDenied(session)) return session;
 
-  const openInvite = await session.admin
-    .from("invitations")
-    .select("email")
-    .eq("tenant_id", tenantId)
-    .eq("role", "school_admin")
-    .eq("status", "pending")
-    .limit(1)
-    .maybeSingle<{ email: string }>();
-  const inviteEmail = openInvite.data?.email ?? "";
+  try {
+    const openInvite = await session.admin
+      .from("invitations")
+      .select("email")
+      .eq("tenant_id", tenantId)
+      .eq("role", "school_admin")
+      .eq("status", "pending")
+      .limit(1)
+      .returns<{ email: string }[]>();
+    const inviteEmail = openInvite.data?.[0]?.email ?? "";
 
-  const result = await resendSchoolAdminInvite(tenantId, {
-    db: session.admin,
-    read: session.admin,
-  });
-  if (!result.ok) {
-    reportInviteEmailFailure({
-      event: "school_admin_invite_resend_refused",
-      tenant_id: tenantId,
-      invite_email: inviteEmail,
-      error: result.code,
+    const result = await resendSchoolAdminInvite(tenantId, {
+      db: session.admin,
+      read: session.admin,
     });
-    return fail(inviteError(result.code));
-  }
-  if (!result.sent) {
-    reportInviteEmailFailure({
-      event: "school_admin_invite_resend_email_failed",
-      tenant_id: tenantId,
-      invite_email: inviteEmail,
-      error: result.emailError,
-    });
-    const message =
-      process.env.NODE_ENV === "development"
-        ? `The email did not go out. Try again in a moment. (${result.emailError})`
-        : "The email did not go out. Try again in a moment.";
-    return fail(message);
-  }
+    if (!result.ok) {
+      reportInviteEmailFailure({
+        event: "school_admin_invite_resend_refused",
+        tenant_id: tenantId,
+        invite_email: inviteEmail,
+        error: result.code,
+      });
+      return fail(inviteError(result.code));
+    }
+    if (!result.sent) {
+      reportInviteEmailFailure({
+        event: "school_admin_invite_resend_email_failed",
+        tenant_id: tenantId,
+        invite_email: inviteEmail,
+        error: result.emailError,
+      });
+      const message =
+        process.env.NODE_ENV === "development"
+          ? `The email did not go out. Try again in a moment. (${result.emailError})`
+          : "The email did not go out. Try again in a moment.";
+      return fail(message);
+    }
 
-  revalidatePath(`/platform/tenants/${tenantId}`);
-  return { ok: true, id: result.invitationId, inviteSent: true };
+    revalidatePath(`/platform/tenants/${tenantId}`);
+    revalidatePath("/platform/tenants");
+    return { ok: true, id: result.invitationId, inviteSent: true };
+  } catch (error) {
+    reportInviteEmailFailure({
+      event: "school_admin_invite_resend_exception",
+      tenant_id: tenantId,
+      invite_email: "",
+      error: error instanceof Error ? error.message.slice(0, 200) : "resend_failed",
+    });
+    return fail("The email did not go out. Try again in a moment.");
+  }
 }
 
 const emailSchema = z.string().trim().email("Enter a valid email address.").max(320);

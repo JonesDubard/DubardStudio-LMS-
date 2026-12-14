@@ -14,14 +14,15 @@ export function AuthField({
 }: {
   id: string;
   label: string;
-  type: "email" | "password";
-  autoComplete: string;
+  type?: "email" | "password" | "text" | "tel";
+  autoComplete?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
 }) {
   const [visible, setVisible] = useState(false);
-  const inputType = type === "password" && visible ? "text" : type;
+  const resolvedType = type ?? "text";
+  const inputType = resolvedType === "password" && visible ? "text" : resolvedType;
 
   return (
     <div>
@@ -38,12 +39,12 @@ export function AuthField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className={
-            type === "password"
+            resolvedType === "password"
               ? `${fieldControl} ${className ?? ""} pr-16`
               : `${fieldControl} ${className ?? ""}`
           }
         />
-        {type === "password" ? (
+        {resolvedType === "password" ? (
           <button
             type="button"
             className="absolute inset-y-1 right-1 rounded-md px-2 text-xs font-semibold text-ink-secondary transition-colors duration-200 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"

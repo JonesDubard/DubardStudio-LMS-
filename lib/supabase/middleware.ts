@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { tenantRootRedirectPath } from "@/lib/auth/home-path";
+import { allowsWhileMustChangePassword } from "@/lib/auth/must-change-password";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { checkSchoolMatch } from "@/lib/auth/school-guard";
 import { allowsRootMarketing } from "@/lib/marketing/paths";
@@ -204,6 +205,24 @@ export async function updateSession(
       pendingCookies,
       pendingHeaders,
     );
+  }
+
+  if (user) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    const mustChange = accessToken
+      ? readAccessTokenClaims(accessToken).mustChangePassword
+      : false;
+    if (mustChange && !allowsWhileMustChangePassword(request.nextUrl.pathname)) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/set-password";
+      redirectUrl.search = "";
+      return applyPending(
+        NextResponse.redirect(redirectUrl),
+        pendingCookies,
+        pendingHeaders,
+      );
+    }
   }
 
   return finish(request, requestHeaders, user, pendingCookies, pendingHeaders);

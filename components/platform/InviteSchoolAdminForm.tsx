@@ -14,18 +14,24 @@ export function InviteSchoolAdminForm({ tenantId }: { tenantId: string }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     setError(null);
     setNotice(null);
     setPending(true);
-    const result = await inviteSchoolAdmin(tenantId, email);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await inviteSchoolAdmin(tenantId, email);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setEmail("");
+      setNotice(result.notice ?? "Invite sent.");
+      router.refresh();
+    } catch {
+      setError("The email did not go out. Try again in a moment.");
+    } finally {
+      setPending(false);
     }
-    setEmail("");
-    setNotice(result.notice ?? "Invite sent.");
-    router.refresh();
   }
 
   return (

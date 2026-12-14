@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { AssignPersonButton } from "@/components/admin/AssignPersonButton";
 import { BulkImportDialog } from "@/components/admin/BulkImportDialog";
-import { InvitePersonForm } from "@/components/admin/InvitePersonForm";
+import { CreatePersonForm } from "@/components/admin/CreatePersonForm";
 import { PendingInvites } from "@/components/admin/PendingInvites";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
+import { ResetPersonPasswordButton } from "@/components/admin/ResetPersonPasswordButton";
 import { UnassignPersonButton } from "@/components/admin/UnassignPersonButton";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -83,12 +84,12 @@ export default async function AdminStudentsPage() {
         <PeopleSubNav />
 
         <section className="rounded-lg border border-line bg-surface p-5 shadow-card">
-          <h2 className="text-lg font-semibold">Invite a student</h2>
+          <h2 className="text-lg font-semibold">Add a student</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Saves a pending invitation. No email is sent.
+            With an email we save an invite. Without an email we create a Login ID and claim code.
           </p>
           <div className="mt-4">
-            <InvitePersonForm role="student" />
+            <CreatePersonForm role="student" />
           </div>
         </section>
 
@@ -104,7 +105,7 @@ export default async function AdminStudentsPage() {
         <DataTable
           columns={[
             { key: "name", header: "Name" },
-            { key: "email", header: "Email" },
+            { key: "login", header: "Login" },
             { key: "class", header: "Class" },
             { key: "status", header: "Status" },
             { key: "actions", header: "Actions" },
@@ -115,7 +116,18 @@ export default async function AdminStudentsPage() {
               <span key="name" className="font-medium">
                 {student.name}
               </span>,
-              student.email,
+              <span key="login" className="text-sm">
+                {student.loginHandle ? (
+                  <>
+                    <span className="font-mono">{student.loginHandle}</span>
+                    {student.email ? (
+                      <span className="mt-0.5 block text-ink-secondary">{student.email}</span>
+                    ) : null}
+                  </>
+                ) : (
+                  student.email || "—"
+                )}
+              </span>,
               (assignmentsByStudent.get(student.id) ?? [])
                 .map((row) => row.label)
                 .join(", ") || "Not assigned",
@@ -137,6 +149,9 @@ export default async function AdminStudentsPage() {
                   fieldName="Class"
                   unassign={removeStudentClass}
                 />
+                {student.isHandleOnly ? (
+                  <ResetPersonPasswordButton profileId={student.id} />
+                ) : null}
               </span>,
             ],
           }))}

@@ -20,6 +20,7 @@ describe("readAccessTokenClaims", () => {
       app_roles: ["student"],
       app_role: "student",
       tenantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      mustChangePassword: false,
     });
   });
 
@@ -36,6 +37,7 @@ describe("readAccessTokenClaims", () => {
       app_roles: ["teacher"],
       app_role: "teacher",
       tenantId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+      mustChangePassword: false,
     });
   });
 
@@ -44,11 +46,14 @@ describe("readAccessTokenClaims", () => {
       app_roles: [],
       app_role: null,
       tenantId: null,
+      mustChangePassword: false,
     });
     expect(readAccessTokenClaims("not-a-jwt")).toEqual({
       app_roles: [],
       app_role: null,
       tenantId: null,
+      mustChangePassword: false,
     });
   });
 });
+

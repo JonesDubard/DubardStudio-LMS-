@@ -1,68 +1,82 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client"; //  client helper
+import { clearMustChangePassword } from "@/app/(auth)/set-password/actions";
+import { AuthError, AuthField, AuthSubmit } from "@/components/auth/AuthField";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SetPasswordPage() {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const supabase = createClient();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-
-
-  async function handleSetPassword(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-
-    const { error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      setError(error.message);
-      setLoading(false);
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    if (password.length < 8) {
+      setError("Use a password of at least 8 characters.");
       return;
     }
-
-    router.push("/admin/dashboard");
-    router.refresh();
+    if (password !== confirm) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+      const cleared = await clearMustChangePassword();
+      if (!cleared.ok) {
+        setError(cleared.error);
+        return;
+      }
+      router.push(cleared.homePath);
+      router.refresh();
+    } catch {
+      setError("Could not set the password. Try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-lg border bg-white p-8 shadow-sm">
-        <h1 className="mb-2 text-2xl font-bold">Welcome to TerraLearn</h1>
-        <p className="mb-6 text-sm text-gray-500">
-          Your account is ready. Please set a password to continue.
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <h1 className="text-xl font-bold">Set your password</h1>
+        <p className="text-sm text-ink-secondary">
+          Choose a password before continuing to TerraLearn.
         </p>
-
-        <form onSubmit={handleSetPassword} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium">New Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="mt-1 block w-full rounded-md border p-2"
-              placeholder="Enter a secure password"
-            />
-          </div>
-
-          {error && <p className="text-sm text-red-500">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-md bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {loading ? "Setting password..." : "Set Password & Log In"}
-          </button>
-        </form>
-      </div>
-    </div>
+        {error ? <AuthError>{error}</AuthError> : null}
+        <AuthField
+          id="password"
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={setPassword}
+        />
+        <AuthField
+          id="confirm"
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={setConfirm}
+        />
+        <AuthSubmit
+          pending={pending}
+          label="Save password"
+          pendingLabel="Saving..."
+        />
+      </form>
+    </main>
   );
 }

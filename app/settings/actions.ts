@@ -4,6 +4,7 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { firstZodMessage } from "@/lib/academic/schema";
+import { assertNotSyntheticEmail } from "@/lib/auth/synthetic-email";
 import { createClient } from "@/lib/supabase/server";
 
 const profileSchema = z.object({
@@ -33,6 +34,8 @@ export async function updateProfile(input: {
 }): Promise<ProfileUpdateResult> {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return fail(firstZodMessage(parsed.error));
+  const reserved = assertNotSyntheticEmail(parsed.data.email);
+  if (reserved) return fail(reserved);
 
   const supabase = await createClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();

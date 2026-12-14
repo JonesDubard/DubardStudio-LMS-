@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type SubmitEvent } from "react";
+import { checkResetIdentifier } from "@/app/(auth)/reset/check-actions";
 import { createClient } from "@/lib/supabase/client";
 import { AuthError, AuthField, AuthSubmit } from "@/components/auth/AuthField";
 import {
@@ -12,11 +13,11 @@ import {
 import { buttonSecondary } from "@/lib/ui/styles";
 
 export function ResetRequestForm() {
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
-  // Seconds until another reset email may be sent (US-004.3). 0 = allowed now.
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
@@ -27,18 +28,31 @@ export function ResetRequestForm() {
 
   async function sendLink() {
     setError(null);
+    setInfo(null);
     setPending(true);
+
+    const checked = await checkResetIdentifier(identifier);
+    if (!checked.ok) {
+      setError(checked.error);
+      setPending(false);
+      return;
+    }
+    if (checked.kind === "handle_only") {
+      setInfo(checked.message);
+      setPending(false);
+      return;
+    }
 
     const supabase = createClient();
     const redirectTo = `${window.location.origin}/reset/confirm`;
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo,
-    });
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+      checked.email,
+      { redirectTo },
+    );
     setPending(false);
 
     const wait = resetWaitSeconds(resetError);
     if (wait !== null) {
-      // Too soon: not a failure, just wait. The countdown says how long.
       setCooldown(wait);
       return;
     }
@@ -62,23 +76,31 @@ export function ResetRequestForm() {
     <form className="space-y-4" method="post" onSubmit={onSubmit}>
       <h1 className="text-xl font-bold">Reset password</h1>
       {error ? <AuthError>{error}</AuthError> : null}
+      {info ? (
+        <p role="status" className="text-sm text-ink-secondary">
+          {info}
+        </p>
+      ) : null}
       {sent ? (
         <p className="text-sm">Check your email for a reset link.</p>
       ) : (
         <AuthField
-          id="email"
-          label="Email"
-          type="email"
+          id="identifier"
+          label="Email or Login ID"
+          type="text"
           autoComplete="username"
-          value={email}
-          onChange={setEmail}
+          value={identifier}
+          onChange={setIdentifier}
         />
       )}
 
       {waiting ? (
         <p className="text-sm text-ink-secondary" role="status" aria-live="polite">
           You can ask for another link in{" "}
-          <span className="font-medium tabular-nums text-ink">{formatCountdown(cooldown)}</span>.
+          <span className="font-medium tabular-nums text-ink">
+            {formatCountdown(cooldown)}
+          </span>
+          .
         </p>
       ) : null}
 

@@ -5,13 +5,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { firstZodMessage } from "@/lib/academic/schema";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
+import { assertNotSyntheticEmail } from "@/lib/auth/synthetic-email";
 import {
   inviteToSchool,
   resendSchoolInvite,
   teacherInviteError,
   TEACHER_INVITE_NOT_SENT,
   type Caller,
-  type SchoolInviteRole,
 } from "@/lib/invitations/teacherInvite";
 import { parentInviteError, PARENT_INVITE_NOT_SENT } from "@/lib/invitations/parentInvite";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -46,10 +46,14 @@ const byRole = {
   parent: { error: parentInviteError, notSent: PARENT_INVITE_NOT_SENT, page: "/admin/people/parents" },
 } as const;
 
-async function inviteByRole(email: string, role: SchoolInviteRole): Promise<InviteTeacherResult> {
+type EmailInviteRole = keyof typeof byRole;
+
+async function inviteByRole(email: string, role: EmailInviteRole): Promise<InviteTeacherResult> {
   const words = byRole[role];
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return fail(firstZodMessage(parsed.error));
+  const reserved = assertNotSyntheticEmail(parsed.data);
+  if (reserved) return fail(reserved);
 
   const caller = await currentCaller();
   if (!caller) return fail("You need to sign in again.");
@@ -67,7 +71,7 @@ async function inviteByRole(email: string, role: SchoolInviteRole): Promise<Invi
   return { ok: true, notice: `Invite sent to ${parsed.data.toLowerCase()}.` };
 }
 
-async function resendByRole(invitationId: string, role: SchoolInviteRole): Promise<InviteTeacherResult> {
+async function resendByRole(invitationId: string, role: EmailInviteRole): Promise<InviteTeacherResult> {
   const words = byRole[role];
   if (!z.string().uuid().safeParse(invitationId).success) {
     return fail(words.error("no_open_invite"));
@@ -113,6 +117,8 @@ export async function invitePerson(
 
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return fail(firstZodMessage(parsed.error));
+  const reserved = assertNotSyntheticEmail(parsed.data);
+  if (reserved) return fail(reserved);
   if (!inviteRoles.includes(role)) return fail("That role cannot be invited.");
 
   const supabase = await createClient();

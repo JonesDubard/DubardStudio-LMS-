@@ -18,7 +18,7 @@ type SchoolRow = {
   primary_color: string | null;
 };
 
-export type SchoolInviteRole = "teacher" | "parent";
+export type SchoolInviteRole = "teacher" | "parent" | "student";
 
 const refuse = (code: string): InviteResult => ({ ok: false, code, message: code });
 

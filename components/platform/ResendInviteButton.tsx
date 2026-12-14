@@ -16,15 +16,24 @@ export function ResendInviteButton({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function onClick() {
+    if (pending) return;
     setPending(true);
     setMessage(null);
-    const result = await resendFirstAdminInvite(tenantId);
-    setPending(false);
-    setMessage(
-      result.ok
-        ? { ok: true, text: "Invite sent." }
-        : { ok: false, text: result.error },
-    );
+    try {
+      const result = await resendFirstAdminInvite(tenantId);
+      setMessage(
+        result.ok
+          ? { ok: true, text: "Invite sent." }
+          : { ok: false, text: result.error },
+      );
+    } catch {
+      setMessage({
+        ok: false,
+        text: "The email did not go out. Try again in a moment.",
+      });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
