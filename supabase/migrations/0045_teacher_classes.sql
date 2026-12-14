@@ -1,4 +1,4 @@
--- 0043: a teacher opens a class and drills into its students, subjects and courses (US-044).
+-- 0045: a teacher opens a class and drills into its students, subjects and courses (US-044).
 --   1. my_classes()          the classes the caller is assigned to, with counts, paged (NF-13)
 --   2. my_class()            one of those classes: the subjects the caller teaches in it and their courses
 --   3. my_class_students()   the students of one of those classes, paged (NF-13)

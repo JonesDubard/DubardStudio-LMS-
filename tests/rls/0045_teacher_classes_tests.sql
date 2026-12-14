@@ -1,6 +1,6 @@
--- Tests for 0043 (US-044): a teacher's classes, with their students, subjects and courses.
--- Run on a database with 0001-0043 applied. Inserts its own two schools and is rolled back at the end.
---   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/rls/0043_teacher_classes_tests.sql
+-- Tests for 0045 (US-044): a teacher's classes, with their students, subjects and courses.
+-- Run on a database with 0001-0045 applied. Inserts its own two schools and is rolled back at the end.
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/rls/0045_teacher_classes_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
 -- School A has three classes (10A, 10B, 10C) and a big one (10E). Teacher t1 teaches Maths in 10A and 10B,
