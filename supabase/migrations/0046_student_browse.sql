@@ -7,11 +7,7 @@
 --       "paging": {page_size, next_cursor} }
 --     Paged by course id, which never changes, so renaming a class or subject between two pages
 --     can't skip or repeat a course. The app sorts by class, subject and term after reading.
---
---   student_course_lessons(p_course_id, p_page_size, p_cursor)
---     { "course": {course_id, course_name, class_name, subject_name, term_name},
---       "lessons": [ {id, title, description, published_at, sort_order} ],
---       "paging": {page_size, next_cursor} }
+
 --     In the teacher's order (sort_order, then id). A course that is not the student's answers
 --     not_found, the same as a course that does not exist, so ids of other classes reveal nothing.
 --
