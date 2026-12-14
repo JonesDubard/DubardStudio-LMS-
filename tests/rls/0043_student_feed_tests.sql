@@ -97,6 +97,27 @@ CREATE FUNCTION rls_test.cursor_of(body text) RETURNS text LANGUAGE sql AS $$
   SELECT rtrim(translate(replace(encode(convert_to(body, 'UTF8'), 'base64'), E'\n', ''), '+/', '-_'), '=')
 $$;
 
+SELECT rls_test.is(
+  'student_feed has the named RPC arguments and types used by the app',
+  (
+    SELECT (
+      count(*) = 2
+      AND bool_or(parameter_name = 'p_page_size' AND data_type = 'integer')
+      AND bool_or(parameter_name = 'p_cursor' AND data_type = 'text')
+    )::text
+    FROM information_schema.parameters
+    WHERE specific_schema = 'public'
+      AND specific_name = (
+        SELECT specific_name
+        FROM information_schema.routines
+        WHERE specific_schema = 'public'
+          AND routine_name = 'student_feed'
+          AND routine_type = 'FUNCTION'
+      )
+  ),
+  'true'
+);
+
 -- Names, in order, of one list of a feed answer ('lessons' or 'due_soon').
 CREATE FUNCTION rls_test.names(answer jsonb, list text) RETURNS text LANGUAGE sql AS $$
   SELECT coalesce(string_agg(coalesce(i.name, '?'), ',' ORDER BY e.ord), '')

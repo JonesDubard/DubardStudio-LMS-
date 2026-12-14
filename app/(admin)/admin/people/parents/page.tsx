@@ -5,6 +5,7 @@ import { ParentChildLinkPanel } from "@/components/admin/ParentChildLinkPanel";
 import { PendingInvites } from "@/components/admin/PendingInvites";
 import { PeopleSubNav } from "@/components/admin/PeopleSubNav";
 import { ResetPersonPasswordButton } from "@/components/admin/ResetPersonPasswordButton";
+import { StopLinkClick } from "@/components/admin/StopLinkClick";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { listPeople } from "@/lib/queries/people";
 import { createClient } from "@/lib/supabase/server";
@@ -103,15 +104,9 @@ export default async function AdminParentsPage({
                         <p className="mt-0.5 text-xs text-ink-muted">{parent.email}</p>
                       ) : null}
                       {parent.isHandleOnly ? (
-                        <div
-                          className="mt-2"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                          }}
-                        >
+                        <StopLinkClick>
                           <ResetPersonPasswordButton profileId={parent.id} />
-                        </div>
+                        </StopLinkClick>
                       ) : null}
                     </Link>
                   );
