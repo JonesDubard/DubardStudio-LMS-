@@ -97,8 +97,8 @@ BEGIN
   INSERT INTO public.login_handle_seq AS s (tenant_id, next_value)
   VALUES (p_tenant_id, 2)
   ON CONFLICT (tenant_id) DO UPDATE
-    SET next_value = public.login_handle_seq.next_value + 1
-  RETURNING next_value - 1 INTO v_n;
+    SET next_value = s.next_value + 1
+  RETURNING s.next_value - 1 INTO v_n;
 
   v_handle := v_sub || '-' || v_letter || '-' || v_n::text;
 
