@@ -256,6 +256,7 @@ CREATE OR REPLACE FUNCTION public.complete_claim(
 )
 RETURNS TABLE (tenant_id uuid, role text, login_handle text)
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
@@ -309,21 +310,26 @@ BEGIN
   END IF;
   v_phone := NULLIF(btrim(coalesce(p_contact_phone, '')), '');
 
-  UPDATE public.profiles
+  -- Qualify columns: RETURNS TABLE names (tenant_id, role, login_handle) shadow bare refs.
+  UPDATE public.profiles AS p
   SET status = 'active',
       must_change_password = false,
-      email = COALESCE(v_email, email),
-      phone = COALESCE(v_phone, phone),
+      email = COALESCE(v_email, p.email),
+      phone = COALESCE(v_phone, p.phone),
       updated_at = now()
-  WHERE id = p_user_id AND tenant_id = v_inv.tenant_id;
+  WHERE p.id = p_user_id AND p.tenant_id = v_inv.tenant_id;
 
-  UPDATE public.memberships
+  UPDATE public.memberships AS m
   SET status = 'active'
-  WHERE profile_id = p_user_id AND tenant_id = v_inv.tenant_id AND role = v_inv.role;
+  WHERE m.profile_id = p_user_id
+    AND m.tenant_id = v_inv.tenant_id
+    AND m.role = v_inv.role;
 
-  UPDATE public.invitations
-  SET status = 'accepted', accepted_user_id = p_user_id, sent_at = coalesce(sent_at, now())
-  WHERE id = v_inv.id;
+  UPDATE public.invitations AS i
+  SET status = 'accepted',
+      accepted_user_id = p_user_id,
+      sent_at = coalesce(i.sent_at, now())
+  WHERE i.id = v_inv.id;
 
   INSERT INTO public.audit_log (actor_id, actor_kind, tenant_id, action, resource_type, resource_id, details)
   VALUES (

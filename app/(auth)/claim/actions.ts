@@ -149,8 +149,17 @@ export async function completeClaim(input: {
     p_contact_phone: input.contactPhone?.trim() || null,
   });
   if (completed.error) {
+    console.error("complete_claim_failed", completed.error);
     const code = /^([a-z_]+)/.exec(completed.error.message)?.[1];
-    return { ok: false, error: claimError(code) };
+    const mapped = claimError(code);
+    // Avoid masking Postgres/PostgREST failures as a bad claim code.
+    if (mapped === "That claim code is not valid." && code !== "invite_unknown") {
+      return {
+        ok: false,
+        error: "Could not finish claiming. Ask your admin for a new claim code, or try again.",
+      };
+    }
+    return { ok: false, error: mapped };
   }
 
   return { ok: true, loginHandle: row.login_handle };
