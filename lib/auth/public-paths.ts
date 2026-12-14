@@ -11,6 +11,7 @@ export function isPublicPath(pathname: string): boolean {
   if (path === "/login") return true;
   if (path === "/invite" || path.startsWith("/invite/")) return true;
   if (path === "/claim" || path.startsWith("/claim/")) return true;
+  if (path === "/pending" || path.startsWith("/pending/")) return true;
   if (path === "/set-password" || path.startsWith("/set-password/")) return true;
   if (path === "/reset" || path.startsWith("/reset/")) return true;
   if (pathname.startsWith("/_next/")) return true;

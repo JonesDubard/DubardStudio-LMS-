@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthError, AuthField, AuthSubmit } from "@/components/auth/AuthField";
 import { resolveLoginIdentifier } from "@/app/(auth)/login/resolve-actions";
+import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { homePathFromAccessToken } from "@/lib/auth/home-path";
 import { createClient } from "@/lib/supabase/client";
 
@@ -39,7 +40,17 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
       return;
     }
 
-    router.push(homePathFromAccessToken(data.session?.access_token));
+    const token = data.session?.access_token;
+    if (token) {
+      const claims = readAccessTokenClaims(token);
+      if (!claims.tenantId || claims.app_roles.length === 0) {
+        router.push("/pending");
+        router.refresh();
+        return;
+      }
+    }
+
+    router.push(homePathFromAccessToken(token));
     router.refresh();
   }
 

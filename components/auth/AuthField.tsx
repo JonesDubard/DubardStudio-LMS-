@@ -11,6 +11,7 @@ export function AuthField({
   value,
   onChange,
   className,
+  required = true,
 }: {
   id: string;
   label: string;
@@ -19,6 +20,7 @@ export function AuthField({
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  required?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   const resolvedType = type ?? "text";
@@ -35,7 +37,7 @@ export function AuthField({
           name={id}
           type={inputType}
           autoComplete={autoComplete}
-          required
+          required={required}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className={

@@ -123,7 +123,7 @@ export default function ClaimPage() {
             </p>
             <p className="mt-1 capitalize">
               <span className="text-ink-muted">Role:</span>{" "}
-              {preview.role.replaceAll("_", " ")}
+              {String(preview.role ?? "").replaceAll("_", " ") || "—"}
             </p>
             <p className="mt-1">
               <span className="text-ink-muted">School:</span> {preview.schoolName}
@@ -159,6 +159,7 @@ export default function ClaimPage() {
             value={contactEmail}
             onChange={setContactEmail}
             className="auth-field"
+            required={false}
           />
           <AuthField
             id="contact-phone"
@@ -166,6 +167,7 @@ export default function ClaimPage() {
             value={contactPhone}
             onChange={setContactPhone}
             className="auth-field"
+            required={false}
           />
           <AuthSubmit
             pending={pending}

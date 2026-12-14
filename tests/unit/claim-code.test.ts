@@ -94,9 +94,10 @@ describe("must_change_password JWT claim path", () => {
 });
 
 describe("public paths for claim flow", () => {
-  it("allows /claim and /set-password without a session", () => {
+  it("allows /claim, /pending and /set-password without a session", () => {
     expect(isPublicPath("/claim")).toBe(true);
     expect(isPublicPath("/claim/")).toBe(true);
+    expect(isPublicPath("/pending")).toBe(true);
     expect(isPublicPath("/set-password")).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import type { ClaimSlip } from "@/app/(admin)/admin/people/claim-actions";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
 function roleLabel(role: string): string {
-  return role.replaceAll("_", " ");
+  return String(role ?? "").replaceAll("_", " ") || "person";
 }
 
 function claimUrl(subdomain: string): string {

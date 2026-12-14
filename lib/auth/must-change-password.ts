@@ -12,6 +12,7 @@ export function allowsWhileMustChangePassword(pathname: string): boolean {
 
   if (path === "/set-password" || path.startsWith("/set-password/")) return true;
   if (path === "/claim" || path.startsWith("/claim/")) return true;
+  if (path === "/pending" || path.startsWith("/pending/")) return true;
   if (path === "/login") return true;
   if (path === "/reset" || path.startsWith("/reset/")) return true;
   return isPublicPath(pathname);

@@ -186,8 +186,17 @@ export async function updateSession(
     requestHeaders.delete("x-tenant-id");
   }
 
-  // A token with no school (Platform Admin, no active membership) is refused too.
+  // School host: token must belong to this school. Empty JWT claims usually mean
+  // an invited / unclaimed Login ID account — send them to activate, not /feed.
   if (user && school && checkSchoolMatch(school, tokenTenantId) !== "allow") {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    const roles = accessToken
+      ? readAccessTokenClaims(accessToken).app_roles
+      : [];
+    const unclaimed =
+      !tokenTenantId && !roles.includes("platform_admin");
+
     try {
       // "local" ends only this browser's session. The default ("global")
       // would also sign them out of their own school on other devices.
@@ -198,8 +207,13 @@ export async function updateSession(
     requestHeaders.delete("x-app-roles");
     requestHeaders.delete("x-tenant-id");
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.search = "?error=wrong_school";
+    if (unclaimed) {
+      redirectUrl.pathname = "/pending";
+      redirectUrl.search = "";
+    } else {
+      redirectUrl.pathname = "/login";
+      redirectUrl.search = "?error=wrong_school";
+    }
     return applyPending(
       NextResponse.redirect(redirectUrl),
       pendingCookies,
