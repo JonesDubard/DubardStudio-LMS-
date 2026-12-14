@@ -700,6 +700,9 @@ export async function openLessonMaterial(
 ): Promise<
   { ok: true; url: string; name: string; sizeBytes: number } | { ok: false; error: string }
 > {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(materialId)) {
+    return fail("This material is not available.");
+  }
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if ("ok" in session) return session;

@@ -5,8 +5,9 @@
 --
 -- What is checked, by task:
 --   US-064.1  lesson_material_file() gives the file's name, size, type and storage path to sign a link for
---   US-064.2  only students in that class (published lessons), their parents, the class's teachers and the
---             School Admin get it; everyone else, drafts for learners, video links, blocked files and
+--   US-064.2  only students in that class (published lessons), their parents, the class's teachers (a
+--             draft only for its author) and the School Admin get it; removed members are refused, by the
+--             function and by the table and storage rules; everyone else, drafts for learners, video links, blocked files and
 --             unknown ids answer not_found; the storage rules agree (a learner can't read another class's file)
 --   US-064.3  a student in the class gets a link; a student in another class is refused
 \pset tuples_only on
@@ -255,6 +256,24 @@ INSERT INTO rls_test.ids VALUES ('adm', 'a6300000-0a63-4a63-8a63-000000000001');
 INSERT INTO public.profiles (id, tenant_id, full_name, email) VALUES (rls_test.id('adm'), rls_test.id('a'), 'ADM', 'adm-a63@test');
 INSERT INTO public.memberships (tenant_id, profile_id, role, status) VALUES (rls_test.id('a'), rls_test.id('adm'), 'school_admin', 'active');
 
+-- More people of school A: ty (teaches Class 1 Maths, did not write the lessons); removed members
+-- tr (teacher of Class 1 Maths), ar (School Admin) and pr (parent of s1), removed after being set up.
+INSERT INTO auth.users (id, email) VALUES
+  ('a6300000-0a63-4a63-8a63-000000000041', 'ty-a63@test'), ('a6300000-0a63-4a63-8a63-000000000042', 'tr-a63@test'),
+  ('a6300000-0a63-4a63-8a63-000000000043', 'ar-a63@test'), ('a6300000-0a63-4a63-8a63-000000000044', 'pr-a63@test');
+INSERT INTO rls_test.ids VALUES
+  ('ty', 'a6300000-0a63-4a63-8a63-000000000041'), ('tr', 'a6300000-0a63-4a63-8a63-000000000042'),
+  ('ar', 'a6300000-0a63-4a63-8a63-000000000043'), ('pr', 'a6300000-0a63-4a63-8a63-000000000044');
+INSERT INTO public.profiles (id, tenant_id, full_name, email)
+SELECT i.id, rls_test.id('a'), i.name, i.name || '-a63@test' FROM rls_test.ids i WHERE i.name IN ('ty', 'tr', 'ar', 'pr');
+INSERT INTO public.memberships (tenant_id, profile_id, role, status) VALUES
+  (rls_test.id('a'), rls_test.id('ty'), 'teacher', 'active'), (rls_test.id('a'), rls_test.id('tr'), 'teacher', 'active'),
+  (rls_test.id('a'), rls_test.id('ar'), 'school_admin', 'active'), (rls_test.id('a'), rls_test.id('pr'), 'parent', 'active');
+SELECT rls_test.put('teacher_assignments', jsonb_build_object('tenant_id', rls_test.id('a'), 'teacher_id', rls_test.id('ty'), 'class_subject_id', rls_test.id('CS1')));
+SELECT rls_test.put('teacher_assignments', jsonb_build_object('tenant_id', rls_test.id('a'), 'teacher_id', rls_test.id('tr'), 'class_subject_id', rls_test.id('CS1')));
+INSERT INTO public.parent_children (tenant_id, parent_id, student_id) VALUES (rls_test.id('a'), rls_test.id('pr'), rls_test.id('s1'));
+UPDATE public.memberships SET status = 'removed' WHERE profile_id IN (rls_test.id('tr'), rls_test.id('ar'), rls_test.id('pr'));
+
 -- Lessons: L1 published and LD draft in Class 1 Maths; L4 in Class 2 Art; L5 in the later year; LB in school B.
 SELECT rls_test.lesson('L1', 'a', 'co1', 'published', interval '3 days');
 SELECT rls_test.lesson('LD', 'a', 'co1', 'draft',     interval '1 hour');
@@ -342,9 +361,12 @@ SELECT rls_test.is('a student whose token claims the School Admin role is refuse
 
 SELECT rls_test.act('t1', 'a', '["teacher"]') \gset
 SELECT rls_test.is('a teacher of the class gets the file', rls_test.gets('M1'), 'F1.pdf|12345');
-SELECT rls_test.is('a teacher of the class gets a draft lesson''s file too', rls_test.gets('MD'), 'FD.pdf|12345');
+SELECT rls_test.is('the author of a draft lesson gets its file', rls_test.gets('MD'), 'FD.pdf|12345');
 SELECT rls_test.is('t1 also teaches Class 2 Art', rls_test.gets('M4'), 'F4.pdf|12345');
 SELECT rls_test.is('a teacher does not get another school''s file', rls_test.gets('MB'), 'not_found');
+SELECT rls_test.act('ty', 'a', '["teacher"]') \gset
+SELECT rls_test.is('another teacher of the class gets a published lesson''s file', rls_test.gets('M1'), 'F1.pdf|12345');
+SELECT rls_test.is('... but not the file of a draft they did not write', rls_test.gets('MD'), 'not_found');
 SELECT rls_test.act('tx', 'a', '["teacher"]') \gset
 SELECT rls_test.is('a teacher who does not teach the class is refused', rls_test.gets('M1'), 'not_found');
 
@@ -356,6 +378,31 @@ SELECT rls_test.is('a parent does not get another class''s file', rls_test.gets(
 SELECT rls_test.act('adm', 'a', '["school_admin"]') \gset
 SELECT rls_test.is('the School Admin gets any file of the school', rls_test.gets('M4') || ',' || rls_test.gets('MD'), 'F4.pdf|12345,FD.pdf|12345');
 SELECT rls_test.is('the School Admin does not get another school''s file', rls_test.gets('MB'), 'not_found');
+
+-- ---------------------------------------------------------------------------
+-- Removed members whose token is still valid: refused by the function, the tables and storage
+-- ---------------------------------------------------------------------------
+
+SELECT rls_test.act('tr', 'a', '["teacher"]') \gset
+SELECT rls_test.is('a removed teacher is refused', rls_test.gets('M1'), 'not_found');
+SELECT rls_test.is('... and cannot read the material in the table', (SELECT count(*) FROM public.lesson_materials WHERE id = rls_test.id('M1'))::text, '0');
+SELECT rls_test.act('ar', 'a', '["school_admin"]') \gset
+SELECT rls_test.is('a removed School Admin is refused', rls_test.gets('M1'), 'not_found');
+SELECT rls_test.act('pr', 'a', '["parent"]') \gset
+SELECT rls_test.is('a removed parent is refused', rls_test.gets('M1'), 'not_found');
+SELECT rls_test.is('... and cannot read the material or its file in the tables',
+  (SELECT count(*) FROM public.lesson_materials WHERE id = rls_test.id('M1'))::text || '|' ||
+  (SELECT count(*) FROM public.files WHERE id = rls_test.id('F1'))::text, '0|0');
+SELECT rls_test.is('... and the storage rules agree', rls_test.can_read_object('F1'), 'no');
+SELECT rls_test.act('s4', 'a', '["student"]') \gset
+SELECT rls_test.is('a removed student cannot read the material or its file in the tables',
+  (SELECT count(*) FROM public.lesson_materials WHERE id = rls_test.id('M1'))::text || '|' ||
+  (SELECT count(*) FROM public.files WHERE id = rls_test.id('F1'))::text, '0|0');
+SELECT rls_test.is('... and the storage rules agree', rls_test.can_read_object('F1'), 'no');
+SELECT rls_test.act('s1', 'a', '["student"]') \gset
+SELECT rls_test.is('control: an active student of the class reads both in the tables',
+  (SELECT count(*) FROM public.lesson_materials WHERE id = rls_test.id('M1'))::text || '|' ||
+  (SELECT count(*) FROM public.files WHERE id = rls_test.id('F1'))::text, '1|1');
 
 SELECT rls_test.anon_caller() \gset
 SELECT rls_test.refused('a signed-out caller is refused', format('SELECT public.lesson_material_file(%L)', rls_test.id('M1')), 'permission denied');

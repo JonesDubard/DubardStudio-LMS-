@@ -8,11 +8,19 @@
 -- Who gets the file (each must still be an active member of the school in their token, checked in
 -- the database because a removed member's token can last up to an hour):
 --   school admin   any material of the school
---   teacher        materials of lessons in courses they are assigned to (draft lessons too)
+--   teacher        materials of lessons in courses they are assigned to; a draft only if they wrote it
+--                  (the same rule as the lesson_materials table, 0008)
 --   student        materials of published lessons in their own classes (student_course_ids(), 0008)
 --   parent         materials of published lessons in their children's classes (child_course_ids(), 0008)
 -- Everyone else, a material with no file (a video link), a file blocked by the virus scan, and a
 -- material that does not exist all get the same answer: not_found. So ids reveal nothing.
+--
+-- The course helpers the table and storage rules use (student_course_ids(), my_child_ids() and so
+-- child_course_ids(), teacher_course_ids(), all from 0008) now also require an active membership, so a
+-- removed member's token that is still valid can no longer read lesson files or their storage paths
+-- through the tables either. Before, only the token's roles were checked there.
+-- Still open (not lesson files, all of the school): the School Admin table rules check only the token,
+-- so a removed School Admin keeps admin reads until their token expires (at most an hour).
 --
 -- Migration number: 0044 and 0045 are taken by open PRs (#181, #178), 0046 by US-062.
 -- Safe to re-run. Needs 0008 and 0009.
@@ -53,7 +61,7 @@ DECLARE
   v_allowed boolean := false;
 BEGIN
   IF v_tenant IS NOT NULL AND v_uid IS NOT NULL AND p_material_id IS NOT NULL THEN
-    SELECT lm.id AS material_id, l.course_id, l.status::text AS lesson_status,
+    SELECT lm.id AS material_id, l.course_id, l.status::text AS lesson_status, l.created_by AS lesson_author,
            f.storage_path, f.original_name, f.size_bytes, f.mime_type, f.scan_status
     INTO r
     FROM public.lesson_materials lm
@@ -65,7 +73,8 @@ BEGIN
       v_allowed :=
         (public.jwt_has_role('school_admin') AND public.is_active_member(v_tenant, v_uid, 'school_admin'))
         OR (public.jwt_has_role('teacher') AND public.is_active_member(v_tenant, v_uid, 'teacher')
-            AND r.course_id IN (SELECT public.teacher_course_ids()))
+            AND r.course_id IN (SELECT public.teacher_course_ids())
+            AND (r.lesson_status <> 'draft' OR r.lesson_author = v_uid))
         OR (r.lesson_status = 'published' AND public.jwt_has_role('student')
             AND public.is_active_member(v_tenant, v_uid, 'student')
             AND r.course_id IN (SELECT public.student_course_ids()))
@@ -87,6 +96,45 @@ BEGIN
     'storage_path', r.storage_path
   );
 END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- The course helpers of 0008, now only for active members. Same answers otherwise.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.student_course_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.enrolled_course_ids(ARRAY[(SELECT auth.uid())])
+  WHERE public.is_active_member((SELECT public.jwt_tenant_id()), (SELECT auth.uid()), 'student')
+$$;
+
+CREATE OR REPLACE FUNCTION public.my_child_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT pc.student_id
+  FROM public.parent_children pc
+  WHERE pc.parent_id = (SELECT auth.uid())
+    AND pc.tenant_id = (SELECT public.jwt_tenant_id())
+    AND public.is_active_member((SELECT public.jwt_tenant_id()), (SELECT auth.uid()), 'parent')
+$$;
+
+CREATE OR REPLACE FUNCTION public.teacher_course_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT c.id
+  FROM public.courses c
+  JOIN public.teacher_assignments ta
+    ON ta.class_subject_id = c.class_subject_id AND ta.tenant_id = c.tenant_id
+  WHERE ta.teacher_id = (SELECT auth.uid())
+    AND ta.tenant_id = (SELECT public.jwt_tenant_id())
+    AND public.is_active_member((SELECT public.jwt_tenant_id()), (SELECT auth.uid()), 'teacher')
 $$;
 
 REVOKE ALL ON FUNCTION public.lesson_material_file(uuid) FROM PUBLIC, anon;
