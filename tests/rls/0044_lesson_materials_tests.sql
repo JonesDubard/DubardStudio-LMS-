@@ -1,4 +1,4 @@
--- Tests for 0044 (US-046): lesson materials. Files and video links are attached to a lesson in order.
+-- Tests for 0044: lesson materials. Files and video links are attached to a lesson in order.
 -- Run on a database with 0001-0044 applied; rolled back at the end.
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0044_lesson_materials_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
