@@ -1,4 +1,4 @@
--- 0047 (US-064): who may open a lesson material's file, decided in one place.
+-- 0047: who may open a lesson material's file, decided in one place.
 --
 --   lesson_material_file(p_material_id)
 --     { "material_id", "name", "size_bytes", "mime_type", "storage_path" }

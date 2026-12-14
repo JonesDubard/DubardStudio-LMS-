@@ -1,4 +1,4 @@
--- Tests for 0047 (US-064): who can open a lesson material's file.
+-- Tests for 0047 : who can open a lesson material's file.
 -- Run on a database with 0001-0047 applied; rolled back at the end.
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0047_lesson_material_link_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
