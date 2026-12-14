@@ -383,39 +383,57 @@ GRANT EXECUTE ON FUNCTION public.complete_claim(text, uuid, text, text) TO servi
 GRANT EXECUTE ON FUNCTION public.regenerate_claim_invitation(uuid, uuid, text) TO service_role;
 
 -- ---------------------------------------------------------------------------
--- 6. JWT hook: must_change_password
+-- 6. JWT hook: keep 0010 school/platform safeguards; add must_change_password
 -- ---------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.custom_access_token_hook(event jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
+SET search_path = ''
 AS $$
 DECLARE
-  claims jsonb := event->'claims';
+  -- Start clean: only this hook decides tenant_id and app_roles.
+  claims jsonb := (event->'claims') - 'tenant_id' - 'app_roles' - 'must_change_password';
   uid uuid := (event->>'user_id')::uuid;
+  v_admin_active boolean;
   v_tenant uuid;
+  v_status public.subscription_status;
   v_roles text[];
   v_must_change boolean := false;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.platform_admins WHERE id = uid) THEN
+  -- Platform admins: no tenant, no profile, no memberships.
+  SELECT pa.is_active INTO v_admin_active FROM public.platform_admins pa WHERE pa.id = uid;
+  IF FOUND THEN
+    IF NOT v_admin_active THEN
+      RETURN jsonb_build_object('error', jsonb_build_object(
+        'http_code', 403, 'message', 'platform_admin_inactive'));
+    END IF;
     claims := jsonb_set(claims, '{app_roles}', '["platform_admin"]');
     claims := jsonb_set(claims, '{must_change_password}', 'false');
     RETURN jsonb_set(event, '{claims}', claims);
   END IF;
 
   SELECT p.tenant_id,
+         t.subscription_status,
          array_agg(m.role::text ORDER BY m.role::text),
          bool_or(p.must_change_password)
-    INTO v_tenant, v_roles, v_must_change
+    INTO v_tenant, v_status, v_roles, v_must_change
   FROM public.profiles p
+  JOIN public.tenants t ON t.id = p.tenant_id
   JOIN public.memberships m
     ON m.profile_id = p.id AND m.tenant_id = p.tenant_id
   WHERE p.id = uid
     AND p.status = 'active'
     AND m.status = 'active'
-  GROUP BY p.tenant_id;
+  GROUP BY p.tenant_id, t.subscription_status;
 
+  IF v_status IN ('suspended', 'cancelled') THEN
+    RETURN jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403, 'message', 'school_' || v_status::text));
+  END IF;
+
+  -- No active membership => no tenant_id and no roles => RLS denies everything.
   IF v_tenant IS NOT NULL THEN
     claims := jsonb_set(claims, '{tenant_id}', to_jsonb(v_tenant));
     claims := jsonb_set(claims, '{app_roles}', to_jsonb(v_roles));
