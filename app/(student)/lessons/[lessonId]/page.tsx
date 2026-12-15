@@ -6,9 +6,12 @@ import { MaterialRow } from "@/components/student/MaterialRow";
 import { SaveOfflineButton } from "@/components/student/SaveOfflineButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { getLessonDetails } from "@/lib/queries/student";
+import {
+  getLessonDetails,
+  getStudentLessonAssessments,
+} from "@/lib/queries/student";
 import { createClient } from "@/lib/supabase/server";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Lesson Viewer",
@@ -49,6 +52,7 @@ export default async function LessonPage({
   const supabase = await createClient();
   const lesson = await getLessonDetails(supabase, lessonId);
   if (!lesson) notFound();
+  const assessments = await getStudentLessonAssessments(supabase, lessonId);
 
   const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] =
     await Promise.all([supabase.auth.getUser(), supabase.auth.getSession()]);
@@ -138,6 +142,33 @@ export default async function LessonPage({
                   />
                 );
               })}
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold tracking-tight text-ink">Assessments</h2>
+          {assessments.length === 0 ? (
+            <p className="text-sm leading-6 text-ink-secondary">
+              No published assessments for this lesson.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {assessments.map((assessment) => (
+                <MaterialRow
+                  key={assessment.id}
+                  title={assessment.title}
+                  meta={`${assessment.type} · ${assessment.dueLabel}`}
+                  action={
+                    <Link
+                      href={`/assignments/${assessment.id}`}
+                      className={`inline-flex ${buttonPrimary} min-h-11 px-3 text-xs`}
+                    >
+                      Open
+                    </Link>
+                  }
+                />
+              ))}
             </div>
           )}
         </section>

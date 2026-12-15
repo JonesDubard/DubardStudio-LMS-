@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/shared/BackLink";
 import { GradeRosterForm } from "@/components/teacher/GradeRosterForm";
+import { PublishAssessmentButton } from "@/components/teacher/PublishAssessmentButton";
 import { SubmissionGrader } from "@/components/teacher/SubmissionGrader";
 import {
   getAssessmentDetails,
@@ -49,6 +50,9 @@ export default async function AssessmentSubmissionsPage({
           <p className="mt-1 text-sm text-ink-secondary">
             Due {new Date(assessment.dueDate).toLocaleString("en-GB")}
           </p>
+        ) : null}
+        {assessment.status === "draft" ? (
+          <PublishAssessmentButton assessmentId={assessment.id} className="mt-4" />
         ) : null}
       </header>
 

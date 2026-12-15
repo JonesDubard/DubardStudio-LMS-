@@ -8,6 +8,7 @@ export const createAssessmentSchema = z
     type: z.enum(ASSESSMENT_TYPES),
     dueDate: z.string(),
     maxScore: z.string(),
+    instructions: z.string().max(2000, "Instructions must be 2000 characters or fewer.").optional(),
     publish: z.boolean(),
   })
   .superRefine((value, ctx) => {

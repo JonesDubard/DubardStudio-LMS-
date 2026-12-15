@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { gradeSubmission, openSubmissionFile } from "@/lib/queries/assessments";
+import {
+  gradeSubmission,
+  openSubmissionFile,
+  saveGradeDraft,
+} from "@/lib/queries/assessments";
 import type { SubmissionGradeView } from "@/lib/types/assessments";
 import { alertError, buttonPrimary, buttonSecondary, fieldControl, fieldControlBase, fieldLabel, surfaceCard } from "@/lib/ui/styles";
 
@@ -33,10 +37,22 @@ export function GradeSubmissionForm({
     window.open(result.url, "_blank", "noopener,noreferrer");
   }
 
-  async function save(release: boolean) {
+  async function saveDraft() {
     setError(null);
     setPending(true);
-    const result = await gradeSubmission(submission.id, score, feedback, release);
+    const result = await saveGradeDraft(submission.id, score, feedback);
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function release() {
+    setError(null);
+    setPending(true);
+    const result = await gradeSubmission(submission.id, score, feedback, true);
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -106,12 +122,20 @@ export function GradeSubmissionForm({
             className={fieldControl}
           />
         </div>
-        <div className="flex justify-end border-t border-line pt-5">
+        <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
+          <button
+            type="button"
+            disabled={pending}
+            className={buttonSecondary}
+            onClick={() => void saveDraft()}
+          >
+            Save Draft
+          </button>
           <button
             type="button"
             disabled={pending}
             className={buttonPrimary}
-            onClick={() => void save(true)}
+            onClick={() => void release()}
           >
             Release Grade
           </button>

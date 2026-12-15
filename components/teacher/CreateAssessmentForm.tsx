@@ -14,6 +14,7 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
   const [type, setType] = useState<AssessmentType>("assignment");
   const [dueDate, setDueDate] = useState("");
   const [maxScore, setMaxScore] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -26,6 +27,7 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
       type,
       dueDate,
       maxScore,
+      instructions,
       publish,
     });
     setPending(false);
@@ -109,6 +111,23 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
             onChange={(event) => setMaxScore(event.target.value)}
             required={type !== "assignment"}
           />
+        </div>
+
+        <div>
+          <label className={fieldLabel} htmlFor="assessment-instructions">
+            Instructions (optional)
+          </label>
+          <textarea
+            id="assessment-instructions"
+            className={fieldClass}
+            rows={4}
+            maxLength={2000}
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
+          />
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Shown to students on the assignment page.
+          </p>
         </div>
       </section>
 

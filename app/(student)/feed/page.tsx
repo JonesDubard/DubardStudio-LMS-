@@ -18,16 +18,21 @@ export const metadata: Metadata = {
 
 function FeedSection({
   title,
+  action,
   children,
 }: {
   title: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold tracking-tight text-ink md:text-base">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold tracking-tight text-ink md:text-base">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -151,19 +156,37 @@ export default async function StudentFeedPage({
         <div className="space-y-6 lg:col-start-1 lg:row-start-2">
           {!feed.enrolled ? (
             <EmptyState icon={Inbox} title="You are not enrolled in any classes yet." />
-          ) : feed.items.length === 0 ? (
-            <EmptyState
-              icon={Inbox}
-              title="No published lessons or upcoming assignments yet."
-            />
           ) : (
             <div className="space-y-6">
-              {assignments.length > 0 ? (
-                <FeedSection title="To hand in">
+              <FeedSection
+                title="To hand in"
+                action={
+                  <Link
+                    href="/assignments"
+                    className="text-sm font-semibold text-ink-secondary underline-offset-4 hover:underline"
+                  >
+                    View all assignments
+                  </Link>
+                }
+              >
+                {assignments.length === 0 ? (
+                  <p className="text-sm text-ink-secondary">
+                    Nothing due in the next two weeks.{" "}
+                    <Link href="/assignments" className="font-semibold underline-offset-4 hover:underline">
+                      View all assignments
+                    </Link>
+                  </p>
+                ) : (
                   <div className="grid grid-cols-1 gap-3">
                     {assignments.map((item) => renderItem(item, now))}
                   </div>
-                </FeedSection>
+                )}
+              </FeedSection>
+              {feed.items.length === 0 ? (
+                <EmptyState
+                  icon={Inbox}
+                  title="No published lessons or upcoming assignments yet."
+                />
               ) : null}
               {lessons.length > 0 ? (
                 <FeedSection title="Lessons">

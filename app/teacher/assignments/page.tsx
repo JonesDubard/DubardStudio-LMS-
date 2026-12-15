@@ -7,6 +7,7 @@ import {
   AssessmentStatusBadge,
   AssessmentTypeBadge,
 } from "@/components/teacher/AssessmentIndicators";
+import { PublishAssessmentButton } from "@/components/teacher/PublishAssessmentButton";
 import { getTeacherAssessments } from "@/lib/queries/assessments";
 import { getTeacherCourses } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
@@ -116,6 +117,12 @@ export default async function TeacherAssignmentsPage({
                 <p className="mt-3 text-sm text-ink-muted">
                   <AssessmentDueDate dueDate={assessment.dueDate} />
                 </p>
+                {assessment.status === "draft" ? (
+                  <PublishAssessmentButton
+                    assessmentId={assessment.id}
+                    className="mt-4"
+                  />
+                ) : null}
               </article>
             ))}
           </div>

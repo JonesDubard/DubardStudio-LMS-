@@ -47,6 +47,40 @@ export type StudentFeed = {
   nextCursor: string | null;
 };
 
+export type StudentAssignmentStatusHint =
+  | "graded"
+  | "submitted"
+  | "overdue"
+  | "upcoming"
+  | "not_submitted"
+  | "teacher_scored";
+
+export type StudentAssignmentListItem = {
+  id: string;
+  title: string;
+  type: string;
+  subjectName: string;
+  className: string;
+  dueDate: string | null;
+  dueLabel: string;
+  statusHint: StudentAssignmentStatusHint;
+  statusLabel: string;
+};
+
+export type StudentAssignmentList = {
+  enrolled: boolean;
+  items: StudentAssignmentListItem[];
+  nextCursor: string | null;
+};
+
+export type StudentLessonAssessment = {
+  id: string;
+  title: string;
+  type: string;
+  dueDate: string | null;
+  dueLabel: string;
+};
+
 export type StudentLessonMaterial = {
   id: string;
   kind: string;
@@ -322,6 +356,227 @@ export function feedItemsFrom(
   }));
 
   return [...assignments, ...lessons];
+}
+
+const ASSIGNMENTS_PAGE_SIZE = 20;
+
+type AssessmentListRow = {
+  id: string;
+  course_id: string;
+  lesson_id: string | null;
+  type: string;
+  title: string;
+  due_date: string | null;
+  max_score: number | string | null;
+  status: string;
+};
+
+function encodeAssignmentsCursor(dueDate: string | null, id: string): string {
+  return Buffer.from(JSON.stringify({ dueDate, id }), "utf8").toString("base64url");
+}
+
+function decodeAssignmentsCursor(
+  cursor: string | null,
+): { dueDate: string | null; id: string } | null {
+  if (!cursor) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
+      dueDate?: string | null;
+      id?: string;
+    };
+    if (!parsed.id || !isUuid(parsed.id)) return null;
+    return { dueDate: parsed.dueDate ?? null, id: parsed.id };
+  } catch {
+    return null;
+  }
+}
+
+/** True when row sorts after the cursor (due_date asc, nulls last, then id). */
+function isAfterAssignmentsCursor(
+  row: { due_date: string | null; id: string },
+  cursor: { dueDate: string | null; id: string },
+): boolean {
+  if (cursor.dueDate === null) {
+    return row.due_date === null && row.id > cursor.id;
+  }
+  if (row.due_date === null) return true;
+  if (row.due_date > cursor.dueDate) return true;
+  return row.due_date === cursor.dueDate && row.id > cursor.id;
+}
+
+function compareAssignmentsByDue(
+  left: { due_date: string | null; id: string },
+  right: { due_date: string | null; id: string },
+): number {
+  if (left.due_date === null && right.due_date === null) {
+    return left.id.localeCompare(right.id);
+  }
+  if (left.due_date === null) return 1;
+  if (right.due_date === null) return -1;
+  if (left.due_date !== right.due_date) {
+    return left.due_date < right.due_date ? -1 : 1;
+  }
+  return left.id.localeCompare(right.id);
+}
+
+function statusForStudentAssessment(
+  row: AssessmentListRow,
+  now: Date,
+  submittedIds: Set<string>,
+  gradedIds: Set<string>,
+): { statusHint: StudentAssignmentStatusHint; statusLabel: string } {
+  if (row.type !== "assignment") {
+    if (gradedIds.has(row.id)) {
+      return { statusHint: "graded", statusLabel: "Graded" };
+    }
+    return {
+      statusHint: "teacher_scored",
+      statusLabel: "Scored by teacher — no submission",
+    };
+  }
+  if (gradedIds.has(row.id)) {
+    return { statusHint: "graded", statusLabel: "Graded" };
+  }
+  if (submittedIds.has(row.id)) {
+    return { statusHint: "submitted", statusLabel: "Submitted" };
+  }
+  const pastDue =
+    row.due_date !== null && new Date(row.due_date).getTime() < now.getTime();
+  if (pastDue) {
+    return { statusHint: "overdue", statusLabel: "Overdue" };
+  }
+  if (row.due_date) {
+    return { statusHint: "upcoming", statusLabel: "Upcoming" };
+  }
+  return { statusHint: "not_submitted", statusLabel: "Not submitted" };
+}
+
+function toStudentAssignmentItem(
+  row: AssessmentListRow,
+  course: EnrolledCourse | undefined,
+  now: Date,
+  submittedIds: Set<string>,
+  gradedIds: Set<string>,
+): StudentAssignmentListItem {
+  const status = statusForStudentAssessment(row, now, submittedIds, gradedIds);
+  return {
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    subjectName: course?.subjectName ?? "Subject",
+    className: course?.className ?? "Class",
+    dueDate: row.due_date,
+    dueLabel: row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date",
+    statusHint: status.statusHint,
+    statusLabel: status.statusLabel,
+  };
+}
+
+async function loadSubmissionAndGradeSets(
+  supabase: SupabaseClient,
+  assessmentIds: string[],
+): Promise<{ submittedIds: Set<string>; gradedIds: Set<string> }> {
+  const submittedIds = new Set<string>();
+  const gradedIds = new Set<string>();
+  if (assessmentIds.length === 0) return { submittedIds, gradedIds };
+
+  const [submissionResult, gradeResult] = await Promise.all([
+    supabase
+      .from("submissions")
+      .select("assessment_id, status")
+      .in("assessment_id", assessmentIds)
+      .returns<{ assessment_id: string; status: string }[]>(),
+    supabase
+      .from("grades")
+      .select("assessment_id")
+      .in("assessment_id", assessmentIds)
+      .not("released_at", "is", null)
+      .returns<{ assessment_id: string }[]>(),
+  ]);
+
+  for (const row of unwrap("submissions", submissionResult)) {
+    if (row.status === "submitted" || row.status === "resubmitted") {
+      submittedIds.add(row.assessment_id);
+    }
+  }
+  for (const row of unwrap("grades", gradeResult)) {
+    gradedIds.add(row.assessment_id);
+  }
+  return { submittedIds, gradedIds };
+}
+
+/**
+ * All published assessments for the student's enrolled courses (not date-windowed).
+ * Cursor pages by due_date ascending (nulls last), then id.
+ */
+export async function getStudentAssignments(
+  supabase: SupabaseClient,
+  cursor: string | null = null,
+  now = new Date(),
+): Promise<StudentAssignmentList> {
+  const { enrolled, courses } = await enrolledCourses(supabase);
+  if (!enrolled || courses.length === 0) {
+    return { enrolled, items: [], nextCursor: null };
+  }
+
+  const courseById = new Map(courses.map((course) => [course.id, course]));
+  const result = await supabase
+    .from("assessments")
+    .select("id, course_id, lesson_id, type, title, due_date, max_score, status")
+    .in(
+      "course_id",
+      courses.map((course) => course.id),
+    )
+    .eq("status", "published")
+    .returns<AssessmentListRow[]>();
+  const rows = unwrap("assessments", result).sort(compareAssignmentsByDue);
+
+  const decoded = decodeAssignmentsCursor(cursor);
+  const afterCursor = decoded
+    ? rows.filter((row) => isAfterAssignmentsCursor(row, decoded))
+    : rows;
+
+  const pageRows = afterCursor.slice(0, ASSIGNMENTS_PAGE_SIZE + 1);
+  const hasMore = pageRows.length > ASSIGNMENTS_PAGE_SIZE;
+  const page = hasMore ? pageRows.slice(0, ASSIGNMENTS_PAGE_SIZE) : pageRows;
+
+  const { submittedIds, gradedIds } = await loadSubmissionAndGradeSets(
+    supabase,
+    page.map((row) => row.id),
+  );
+
+  const items = page.map((row) =>
+    toStudentAssignmentItem(row, courseById.get(row.course_id), now, submittedIds, gradedIds),
+  );
+  const last = page[page.length - 1];
+  const nextCursor =
+    hasMore && last ? encodeAssignmentsCursor(last.due_date, last.id) : null;
+
+  return { enrolled: true, items, nextCursor };
+}
+
+/** Published assessments linked to a lesson the student can open. */
+export async function getStudentLessonAssessments(
+  supabase: SupabaseClient,
+  lessonId: string,
+): Promise<StudentLessonAssessment[]> {
+  if (!isUuid(lessonId)) return [];
+
+  const result = await supabase
+    .from("assessments")
+    .select("id, course_id, lesson_id, type, title, due_date, max_score, status")
+    .eq("lesson_id", lessonId)
+    .eq("status", "published")
+    .returns<AssessmentListRow[]>();
+  const rows = unwrap("assessments", result).sort(compareAssignmentsByDue);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    dueDate: row.due_date,
+    dueLabel: row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date",
+  }));
 }
 
 /**

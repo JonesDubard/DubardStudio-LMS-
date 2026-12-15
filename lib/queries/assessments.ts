@@ -357,6 +357,7 @@ export async function createAssessment(
   const maxScore =
     parsed.data.maxScore.trim() === "" ? null : Number(parsed.data.maxScore);
   const isAssignment = parsed.data.type === "assignment";
+  const instructions = parsed.data.instructions?.trim() || null;
 
   const { data, error } = await supabase
     .from("assessments")
@@ -366,6 +367,7 @@ export async function createAssessment(
       lesson_id: lesson.id,
       type: parsed.data.type,
       title: parsed.data.title,
+      instructions,
       due_date: dueDate,
       max_score: maxScore,
       allow_text_entry: isAssignment,
@@ -382,8 +384,51 @@ export async function createAssessment(
 
   revalidatePath(`/teacher/lessons/${lesson.id}`);
   revalidatePath(`/teacher/assessments/${id}/submissions`);
+  revalidatePath("/teacher/assignments");
   revalidatePath("/feed");
   return { ok: true, id };
+}
+
+export async function publishAssessment(
+  assessmentId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
+    return fail("That assessment is not available.");
+  }
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if ("ok" in session) return session;
+
+  const assessment = await getAssessmentDetails(supabase, assessmentId);
+  if (!assessment) return fail("That assessment is not available.");
+  if (assessment.status !== "draft") {
+    return fail("Only a draft assessment can be published.");
+  }
+
+  const { data, error } = await supabase
+    .from("assessments")
+    .update({ status: "published" })
+    .eq("id", assessmentId)
+    .eq("status", "draft")
+    .select("id")
+    .returns<{ id: string }[]>();
+  if (error) return fail(dbMessage(error));
+  if (!data || data.length === 0) {
+    return fail("The assessment was not published.");
+  }
+
+  revalidatePath("/teacher/assignments");
+  revalidatePath(`/teacher/assessments/${assessmentId}/submissions`);
+  revalidatePath("/teacher/grading");
+  revalidatePath("/feed");
+  revalidatePath("/assignments");
+  revalidatePath(`/assignments/${assessmentId}`);
+  if (assessment.lessonId) {
+    revalidatePath(`/teacher/lessons/${assessment.lessonId}`);
+    revalidatePath(`/lessons/${assessment.lessonId}`);
+  }
+  return { ok: true };
 }
 
 async function writeGrade(
@@ -460,6 +505,7 @@ function gradeWriteMessage(error: QueryError): string {
 function revalidateReleasedGrade(assessmentId: string) {
   revalidatePath(`/teacher/assessments/${assessmentId}/submissions`);
   revalidatePath(`/assignments/${assessmentId}`);
+  revalidatePath("/assignments");
   revalidatePath("/grades");
   revalidatePath("/feed");
   revalidatePath("/parent/grades");
@@ -502,6 +548,49 @@ export async function gradeSubmission(
     numeric,
     feedback.trim() === "" ? null : feedback.trim(),
     release,
+  );
+  if (rejected) return rejected;
+
+  revalidateReleasedGrade(submission.data.assessment_id);
+  return { ok: true };
+}
+
+/** Save score and feedback without releasing to the student. */
+export async function saveGradeDraft(
+  submissionId: string,
+  score: string,
+  feedback: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const trimmed = score.trim();
+  if (trimmed === "") {
+    return fail("Enter a score before saving.");
+  }
+  const numeric = Number(trimmed);
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    return fail("Enter a score of 0 or more.");
+  }
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if ("ok" in session) return session;
+
+  const submission = await supabase
+    .from("submissions")
+    .select("id, assessment_id, student_id")
+    .eq("id", submissionId)
+    .maybeSingle<{ id: string; assessment_id: string; student_id: string }>();
+  if (submission.error) return fail(dbMessage(submission.error));
+  if (!submission.data) return fail("That submission is not available.");
+
+  const rejected = await writeGrade(
+    supabase,
+    session.tenantId,
+    submission.data.assessment_id,
+    submission.data.student_id,
+    submission.data.id,
+    numeric,
+    feedback.trim() === "" ? null : feedback.trim(),
+    false,
   );
   if (rejected) return rejected;
 
@@ -665,6 +754,7 @@ export async function submitAssignment(
   }
 
   revalidatePath(`/assignments/${assessmentId}`);
+  revalidatePath("/assignments");
   revalidatePath(`/teacher/assessments/${assessmentId}/submissions`);
   return { ok: true };
 }
