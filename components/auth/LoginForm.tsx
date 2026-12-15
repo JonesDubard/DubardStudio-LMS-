@@ -7,6 +7,7 @@ import { AuthError, AuthField, AuthSubmit } from "@/components/auth/AuthField";
 import { resolveLoginIdentifier } from "@/app/(auth)/login/resolve-actions";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { homePathFromAccessToken } from "@/lib/auth/home-path";
+import { loginErrorMessage } from "@/lib/auth/login-errors";
 import { createClient } from "@/lib/supabase/client";
 
 export function LoginForm({ schoolName }: { schoolName: string | null }) {
@@ -35,7 +36,7 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
     });
 
     if (signInError) {
-      setError(signInError.message);
+      setError(loginErrorMessage(signInError));
       setPending(false);
       return;
     }

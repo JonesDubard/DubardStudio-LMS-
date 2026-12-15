@@ -126,6 +126,52 @@ function revalidatePhotoPages() {
   revalidatePath("/parent/home");
 }
 
+const passwordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(8, "Use a password of at least 8 characters.")
+      .max(72, "Use a shorter password."),
+    confirmPassword: z.string(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.newPassword !== value.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
+export async function changeOwnPassword(input: {
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<ProfileUpdateResult> {
+  const parsed = passwordSchema.safeParse(input);
+  if (!parsed.success) return fail(firstZodMessage(parsed.error));
+
+  const supabase = await createClient();
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) return fail("You need to sign in again.");
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.newPassword,
+  });
+  if (error) {
+    const message = error.message.toLowerCase();
+    if (message.includes("same") || message.includes("identical")) {
+      return fail("Choose a password you have not used before.");
+    }
+    if (message.includes("weak") || message.includes("strength")) {
+      return fail("That password is too easy to guess. Choose a stronger one.");
+    }
+    return fail(error.message || "The password was not updated. Try again.");
+  }
+
+  return { ok: true, notice: "Password updated." };
+}
+
 export async function uploadProfilePhoto(formData: FormData): Promise<ProfileUpdateResult> {
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) return fail("Choose a photo.");

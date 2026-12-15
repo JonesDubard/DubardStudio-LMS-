@@ -1,4 +1,5 @@
 import { SignOutButton } from "@/components/shared/SignOutButton";
+import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 import { ProfileForm } from "@/components/settings/ProfileForm";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
@@ -61,6 +62,7 @@ export async function SettingsScreen() {
           This account has no school profile.
         </p>
       )}
+      <ChangePasswordForm />
       <div className="border-t border-line pt-6 pb-[env(safe-area-inset-bottom)]">
         <SignOutButton variant="menu" label="Sign Out" />
         <div className="mt-6">

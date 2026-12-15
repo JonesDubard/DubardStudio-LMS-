@@ -197,6 +197,18 @@ export async function updateSession(
     const unclaimed =
       !tokenTenantId && !roles.includes("platform_admin");
 
+    const redirectUrl = request.nextUrl.clone();
+    if (unclaimed) {
+      // Keep the session so /pending can read profile status and show the right copy.
+      redirectUrl.pathname = "/pending";
+      redirectUrl.search = "";
+      return applyPending(
+        NextResponse.redirect(redirectUrl),
+        pendingCookies,
+        pendingHeaders,
+      );
+    }
+
     try {
       // "local" ends only this browser's session. The default ("global")
       // would also sign them out of their own school on other devices.
@@ -206,14 +218,8 @@ export async function updateSession(
     }
     requestHeaders.delete("x-app-roles");
     requestHeaders.delete("x-tenant-id");
-    const redirectUrl = request.nextUrl.clone();
-    if (unclaimed) {
-      redirectUrl.pathname = "/pending";
-      redirectUrl.search = "";
-    } else {
-      redirectUrl.pathname = "/login";
-      redirectUrl.search = "?error=wrong_school";
-    }
+    redirectUrl.pathname = "/login";
+    redirectUrl.search = "?error=wrong_school";
     return applyPending(
       NextResponse.redirect(redirectUrl),
       pendingCookies,

@@ -1,12 +1,22 @@
 "use server";
 
-import { looksLikeEmail, syntheticEmail } from "@/lib/auth/synthetic-email";
+import {
+  isSyntheticEmail,
+  looksLikeEmail,
+  syntheticEmail,
+} from "@/lib/auth/synthetic-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ResetCheckResult =
   | { ok: true; kind: "email"; email: string }
   | { ok: true; kind: "handle_only"; message: string }
   | { ok: false; error: string };
+
+const LOGIN_ID_MESSAGE =
+  "This account uses a Login ID, so a reset email can't be sent. Please contact your school administrator to reset your password — they'll issue a new claim code.";
+
+const UNKNOWN_HANDLE_MESSAGE =
+  "If this account exists, your school administrator can help you reset your password.";
 
 /** Decide whether forgot-password can email a link, or the account is handle-only. */
 export async function checkResetIdentifier(
@@ -16,7 +26,11 @@ export async function checkResetIdentifier(
   if (!value) return { ok: false, error: "Enter your email or Login ID." };
 
   if (looksLikeEmail(value)) {
-    return { ok: true, kind: "email", email: value.toLowerCase() };
+    const email = value.toLowerCase();
+    if (isSyntheticEmail(email)) {
+      return { ok: true, kind: "handle_only", message: LOGIN_ID_MESSAGE };
+    }
+    return { ok: true, kind: "email", email };
   }
 
   const handle = value.toLowerCase();
@@ -35,17 +49,15 @@ export async function checkResetIdentifier(
     return {
       ok: true,
       kind: "handle_only",
-      message:
-        "This account has no email for password reset. Contact your school admin to reset your password.",
+      message: LOGIN_ID_MESSAGE,
     };
   }
 
-  // Unknown handle: do not claim an email was sent; give the same admin guidance.
+  // Unknown handle: do not claim an email was sent; give admin guidance without leaking existence.
   void syntheticEmail(handle);
   return {
     ok: true,
     kind: "handle_only",
-    message:
-      "If this is a Login ID account, it has no email for password reset. Contact your school admin.",
+    message: UNKNOWN_HANDLE_MESSAGE,
   };
 }
