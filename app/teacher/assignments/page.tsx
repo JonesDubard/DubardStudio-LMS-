@@ -117,12 +117,17 @@ export default async function TeacherAssignmentsPage({
                 <p className="mt-3 text-sm text-ink-muted">
                   <AssessmentDueDate dueDate={assessment.dueDate} />
                 </p>
-                {assessment.status === "draft" ? (
-                  <PublishAssessmentButton
-                    assessmentId={assessment.id}
-                    className="mt-4"
-                  />
-                ) : null}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Link
+                    href={`/teacher/assessments/${assessment.id}/edit`}
+                    className="text-sm font-medium text-brand-primary underline-offset-2 hover:underline"
+                  >
+                    Edit
+                  </Link>
+                  {assessment.status === "draft" ? (
+                    <PublishAssessmentButton assessmentId={assessment.id} />
+                  ) : null}
+                </div>
               </article>
             ))}
           </div>

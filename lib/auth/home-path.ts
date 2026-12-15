@@ -17,7 +17,7 @@ export function homePathForRoles(roles: readonly string[]): string {
 }
 
 const SETTINGS_BY_ROLE: { role: string; path: string }[] = [
-  { role: "platform_admin", path: "/platform/dashboard" },
+  { role: "platform_admin", path: "/platform/settings" },
   { role: "school_admin", path: "/admin/settings" },
   { role: "teacher", path: "/teacher/settings" },
   { role: "student", path: "/settings" },

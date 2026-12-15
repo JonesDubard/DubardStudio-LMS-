@@ -20,7 +20,7 @@ export const MATERIAL_FILE_TYPES: ReadonlySet<string> = new Set([
 export const MATERIAL_FILE_LIMIT = 10 * 1024 * 1024;
 
 export const VIDEO_FILE_MESSAGE =
-  "Videos cannot be uploaded. Paste a link from YouTube, Vimeo or Google Drive instead.";
+  "Videos cannot be uploaded. Only YouTube, Vimeo, and Google Drive links are supported.";
 export const FILE_TYPE_MESSAGE =
   "Use a PDF, a Word or PowerPoint document, or a JPEG, PNG or WebP image.";
 

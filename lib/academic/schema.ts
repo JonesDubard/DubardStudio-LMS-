@@ -128,7 +128,16 @@ export const courseSchema = z.object({
   name: z.string().trim().max(200, "Course name must be 200 characters or fewer.").optional(),
 });
 
+export const courseNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a course name.")
+    .max(200, "Course name must be 200 characters or fewer."),
+});
+
 export type CourseInput = z.infer<typeof courseSchema>;
+export type CourseNameInput = z.infer<typeof courseNameSchema>;
 
 export function firstZodMessage(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Check the form and try again.";

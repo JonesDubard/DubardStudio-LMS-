@@ -18,6 +18,7 @@ export type AnnouncementListItem = {
   title: string;
   description: string;
   audience: AnnouncementAudience;
+  authorId: string;
   createdAt: string;
 };
 
@@ -26,6 +27,7 @@ type AnnouncementRow = {
   title: string;
   content: string;
   audience: string;
+  author_id: string;
   created_at: string;
 };
 
@@ -57,6 +59,7 @@ function toListItem(row: AnnouncementRow): AnnouncementListItem {
     title: row.title,
     description: row.content,
     audience,
+    authorId: row.author_id,
     createdAt: row.created_at,
   };
 }
@@ -66,14 +69,17 @@ export async function getAnnouncements(
   options: {
     role: AnnouncementViewerRole;
     limit?: number;
+    authorId?: string;
   },
 ): Promise<AnnouncementListItem[]> {
   let query = supabase
     .from("announcements")
-    .select("id, title, content, audience, created_at")
+    .select("id, title, content, audience, author_id, created_at")
     .order("created_at", { ascending: false });
 
-  if (options.role !== "school_admin") {
+  if (options.authorId) {
+    query = query.eq("author_id", options.authorId);
+  } else if (options.role !== "school_admin") {
     query = query.in("audience", AUDIENCE_BY_ROLE[options.role]);
   }
 

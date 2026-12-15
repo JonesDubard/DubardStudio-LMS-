@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ClipboardList,
   Home,
+  Megaphone,
   School,
   Settings,
 } from "lucide-react";
@@ -32,6 +33,12 @@ const navItems: {
     href: "/teacher/home",
     icon: Home,
     match: (path: string) => path === "/teacher/home",
+  },
+  {
+    label: "Announcements",
+    href: "/teacher/announcements",
+    icon: Megaphone,
+    match: (path: string) => path.startsWith("/teacher/announcements"),
   },
   {
     label: "Classes",

@@ -2,29 +2,75 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createAssessment } from "@/lib/queries/assessments";
+import {
+  createAssessment,
+  updateAssessment,
+} from "@/lib/queries/assessments";
 import type { AssessmentType } from "@/lib/types/assessments";
-import { alertError, buttonPrimary, buttonSecondary, fieldControl, fieldLabel, surfaceCard } from "@/lib/ui/styles";
+import {
+  alertError,
+  buttonPrimary,
+  buttonSecondary,
+  fieldControl,
+  fieldLabel,
+  surfaceCard,
+} from "@/lib/ui/styles";
 
 const fieldClass = fieldControl;
 
-export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
+function toDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function CreateAssessmentForm({
+  mode = "create",
+  lessonId,
+  assessmentId,
+  initial,
+}: {
+  mode?: "create" | "edit";
+  lessonId?: string;
+  assessmentId?: string;
+  initial?: {
+    title: string;
+    type: AssessmentType;
+    dueDate: string | null;
+    maxScore: number | null;
+    instructions: string | null;
+  };
+}) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<AssessmentType>("assignment");
-  const [dueDate, setDueDate] = useState("");
-  const [maxScore, setMaxScore] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [type] = useState<AssessmentType>(initial?.type ?? "assignment");
+  const [createType, setCreateType] = useState<AssessmentType>("assignment");
+  const [dueDate, setDueDate] = useState(toDatetimeLocal(initial?.dueDate));
+  const [maxScore, setMaxScore] = useState(
+    initial?.maxScore === null || initial?.maxScore === undefined
+      ? ""
+      : String(initial.maxScore),
+  );
+  const [instructions, setInstructions] = useState(initial?.instructions ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  async function save(publish: boolean) {
+  const activeType = mode === "edit" ? type : createType;
+
+  async function saveCreate(publish: boolean) {
+    if (!lessonId) {
+      setError("This lesson is not available.");
+      return;
+    }
     setError(null);
     setPending(true);
     const result = await createAssessment({
       lessonId,
       title,
-      type,
+      type: createType,
       dueDate,
       maxScore,
       instructions,
@@ -39,16 +85,47 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
     router.refresh();
   }
 
+  async function saveEdit() {
+    if (!assessmentId) {
+      setError("That assessment is not available.");
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setPending(true);
+    const result = await updateAssessment(assessmentId, {
+      title,
+      type,
+      dueDate,
+      maxScore,
+      instructions,
+    });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setNotice("Assessment updated.");
+    router.refresh();
+  }
+
   return (
     <form
       className={`space-y-6 p-6 ${surfaceCard}`}
       onSubmit={(event) => {
         event.preventDefault();
-        void save(false);
+        if (mode === "edit") {
+          void saveEdit();
+          return;
+        }
+        void saveCreate(false);
       }}
     >
-      {error ? (
-        <p className={alertError}>{error}</p>
+      {error ? <p className={alertError}>{error}</p> : null}
+      {notice ? (
+        <p role="status" className="text-sm text-ink-secondary">
+          {notice}
+        </p>
       ) : null}
 
       <section className="space-y-5">
@@ -70,17 +147,33 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
           <label className={fieldLabel} htmlFor="assessment-type">
             Type
           </label>
-          <select
-            id="assessment-type"
-            className={fieldClass}
-            value={type}
-            onChange={(event) => setType(event.target.value as AssessmentType)}
-          >
-            <option value="assignment">Assignment</option>
-            <option value="quiz">Quiz</option>
-            <option value="test">Test</option>
-            <option value="exam">Exam</option>
-          </select>
+          {mode === "edit" ? (
+            <input
+              id="assessment-type"
+              className={`${fieldClass} bg-surface-muted capitalize text-ink-secondary`}
+              value={type}
+              readOnly
+            />
+          ) : (
+            <select
+              id="assessment-type"
+              className={fieldClass}
+              value={createType}
+              onChange={(event) =>
+                setCreateType(event.target.value as AssessmentType)
+              }
+            >
+              <option value="assignment">Assignment</option>
+              <option value="quiz">Quiz</option>
+              <option value="test">Test</option>
+              <option value="exam">Exam</option>
+            </select>
+          )}
+          {mode === "edit" ? (
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Type cannot be changed after creation.
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -101,7 +194,7 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
 
         <div>
           <label className={fieldLabel} htmlFor="assessment-max">
-            Max score{type === "assignment" ? " (optional)" : ""}
+            Max score{activeType === "assignment" ? " (optional)" : ""}
           </label>
           <input
             id="assessment-max"
@@ -109,7 +202,7 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
             inputMode="decimal"
             value={maxScore}
             onChange={(event) => setMaxScore(event.target.value)}
-            required={type !== "assignment"}
+            required={activeType !== "assignment"}
           />
         </div>
 
@@ -132,21 +225,25 @@ export function CreateAssessmentForm({ lessonId }: { lessonId: string }) {
       </section>
 
       <div className="flex flex-wrap gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className={buttonSecondary}
-        >
-          Save as Draft
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          className={buttonPrimary}
-          onClick={() => void save(true)}
-        >
-          Publish
-        </button>
+        {mode === "edit" ? (
+          <button type="submit" disabled={pending} className={buttonPrimary}>
+            {pending ? "Saving..." : "Save changes"}
+          </button>
+        ) : (
+          <>
+            <button type="submit" disabled={pending} className={buttonSecondary}>
+              Save as Draft
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              className={buttonPrimary}
+              onClick={() => void saveCreate(true)}
+            >
+              Publish
+            </button>
+          </>
+        )}
       </div>
     </form>
   );

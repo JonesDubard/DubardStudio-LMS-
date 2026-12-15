@@ -18,7 +18,8 @@ export const VIDEO_HOSTS: Readonly<Record<string, string>> = {
   "drive.google.com": "Google Drive",
 };
 
-export const VIDEO_SITES_MESSAGE = "Video links can come from YouTube, Vimeo or Google Drive.";
+export const VIDEO_SITES_MESSAGE =
+  "Only YouTube, Vimeo, and Google Drive links are supported.";
 
 export type VideoLinkResult =
   | { ok: true; url: string; provider: string }

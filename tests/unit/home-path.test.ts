@@ -43,9 +43,9 @@ describe("settingsPathForRoles", () => {
     expect(settingsPathForRoles(["parent"])).toBe("/parent/settings");
   });
 
-  it("prefers the platform console when that role is present", () => {
+  it("prefers platform settings when that role is present", () => {
     expect(settingsPathForRoles(["school_admin", "platform_admin"])).toBe(
-      "/platform/dashboard",
+      "/platform/settings",
     );
   });
 

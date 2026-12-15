@@ -3,10 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { createCourse } from "../actions";
+import { createCourse, updateCourse } from "../actions";
 import {
+  courseNameSchema,
   courseSchema,
   type CourseInput,
+  type CourseNameInput,
 } from "@/lib/academic/schema";
 import {
   FieldError,
@@ -31,12 +33,18 @@ export type CourseTermOption = {
 };
 
 export function CourseForm({
+  mode = "create",
+  courseId,
+  defaultName,
   classSubjects,
   terms,
   defaultClassSubjectId,
   defaultTermId,
   onDone,
 }: {
+  mode?: "create" | "edit";
+  courseId?: string;
+  defaultName?: string;
   classSubjects: CourseClassSubjectOption[];
   terms: CourseTermOption[];
   defaultClassSubjectId: string;
@@ -44,7 +52,8 @@ export function CourseForm({
   onDone: () => void;
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
-  const form = useForm<CourseInput>({
+
+  const createForm = useForm<CourseInput>({
     resolver: zodResolver(courseSchema),
     defaultValues: {
       classSubjectId: defaultClassSubjectId,
@@ -52,16 +61,24 @@ export function CourseForm({
       name: "",
     },
   });
+
+  const editForm = useForm<CourseNameInput>({
+    resolver: zodResolver(courseNameSchema),
+    defaultValues: {
+      name: defaultName ?? "",
+    },
+  });
+
   const selectedClassSubject = classSubjects.find(
-    (row) => row.id === form.watch("classSubjectId"),
+    (row) => row.id === createForm.watch("classSubjectId"),
   );
-  const selectedTerm = terms.find((row) => row.id === form.watch("termId"));
+  const selectedTerm = terms.find((row) => row.id === createForm.watch("termId"));
   const suggestedName =
     selectedClassSubject && selectedTerm
       ? `${selectedClassSubject.className} ${selectedClassSubject.subjectName} (${selectedTerm.name})`
       : "";
 
-  async function onSubmit(values: CourseInput) {
+  async function onCreate(values: CourseInput) {
     setServerError(null);
     const result = await createCourse(values);
     if (!result.ok) {
@@ -71,9 +88,47 @@ export function CourseForm({
     onDone();
   }
 
+  async function onEdit(values: CourseNameInput) {
+    setServerError(null);
+    const result = await updateCourse(courseId ?? "", values);
+    if (!result.ok) {
+      setServerError(result.error);
+      return;
+    }
+    onDone();
+  }
+
+  if (mode === "edit") {
+    return (
+      <form
+        onSubmit={editForm.handleSubmit(onEdit)}
+        className="space-y-4"
+        noValidate
+      >
+        <ServerError message={serverError} />
+        <div>
+          <label htmlFor="course-name-edit" className={labelClass}>
+            Name
+          </label>
+          <input
+            id="course-name-edit"
+            className={inputClass}
+            aria-invalid={editForm.formState.errors.name ? true : undefined}
+            {...editForm.register("name")}
+          />
+          <FieldError message={editForm.formState.errors.name?.message} />
+        </div>
+        <FormActions
+          pending={editForm.formState.isSubmitting}
+          label="Save"
+        />
+      </form>
+    );
+  }
+
   return (
     <form
-      onSubmit={form.handleSubmit(onSubmit)}
+      onSubmit={createForm.handleSubmit(onCreate)}
       className="space-y-4"
       noValidate
     >
@@ -96,9 +151,9 @@ export function CourseForm({
           id="course-class-subject"
           className={inputClass}
           aria-invalid={
-            form.formState.errors.classSubjectId ? true : undefined
+            createForm.formState.errors.classSubjectId ? true : undefined
           }
-          {...form.register("classSubjectId")}
+          {...createForm.register("classSubjectId")}
         >
           <option value="">Select a class and subject</option>
           {classSubjects.map((row) => (
@@ -107,7 +162,9 @@ export function CourseForm({
             </option>
           ))}
         </select>
-        <FieldError message={form.formState.errors.classSubjectId?.message} />
+        <FieldError
+          message={createForm.formState.errors.classSubjectId?.message}
+        />
       </div>
       <div>
         <label htmlFor="course-term" className={labelClass}>
@@ -116,8 +173,8 @@ export function CourseForm({
         <select
           id="course-term"
           className={inputClass}
-          aria-invalid={form.formState.errors.termId ? true : undefined}
-          {...form.register("termId")}
+          aria-invalid={createForm.formState.errors.termId ? true : undefined}
+          {...createForm.register("termId")}
         >
           <option value="">Select a term</option>
           {terms.map((term) => (
@@ -126,7 +183,7 @@ export function CourseForm({
             </option>
           ))}
         </select>
-        <FieldError message={form.formState.errors.termId?.message} />
+        <FieldError message={createForm.formState.errors.termId?.message} />
       </div>
       <div>
         <label htmlFor="course-name" className={labelClass}>
@@ -136,18 +193,18 @@ export function CourseForm({
           id="course-name"
           className={inputClass}
           placeholder={suggestedName}
-          aria-invalid={form.formState.errors.name ? true : undefined}
-          {...form.register("name")}
+          aria-invalid={createForm.formState.errors.name ? true : undefined}
+          {...createForm.register("name")}
         />
         <p className="mt-1 text-xs text-ink-muted">
           {suggestedName
             ? `Suggested: ${suggestedName}`
             : "A name will be suggested from the class, subject, and term."}
         </p>
-        <FieldError message={form.formState.errors.name?.message} />
+        <FieldError message={createForm.formState.errors.name?.message} />
       </div>
       <FormActions
-        pending={form.formState.isSubmitting}
+        pending={createForm.formState.isSubmitting}
         label="Create course"
       />
     </form>

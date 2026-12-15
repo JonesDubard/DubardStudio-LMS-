@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, LayoutDashboard, ScrollText } from "lucide-react";
+import { Building2, LayoutDashboard, ScrollText, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -34,6 +34,12 @@ const navItems: {
     href: "/platform/audit",
     icon: ScrollText,
     match: (path: string) => path.startsWith("/platform/audit"),
+  },
+  {
+    label: "Settings",
+    href: "/platform/settings",
+    icon: Settings,
+    match: (path: string) => path.startsWith("/platform/settings"),
   },
 ];
 

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { AcademicSubNav } from "@/components/admin/AcademicSubNav";
 import { getAcademicYears, getClasses, getSubjects, getTerms } from "@/lib/queries/academic";
 import { createClient } from "@/lib/supabase/server";
-import { AddCourseButton } from "./_components/AddCourseButton";
+import {
+  CoursesPanel,
+  type CourseGroup,
+} from "./_components/CoursesPanel";
 import type {
   CourseClassSubjectOption,
   CourseTermOption,
@@ -88,10 +91,7 @@ export default async function AcademicCoursesPage() {
     isCurrent: term.is_current,
   }));
 
-  const groups = new Map<
-    string,
-    { title: string; courseNames: string[] }
-  >();
+  const groupsMap = new Map<string, CourseGroup>();
   for (const course of coursesResult.data ?? []) {
     const link = linkById.get(course.class_subject_id);
     const schoolClass = link ? classById.get(link.class_id) : undefined;
@@ -101,10 +101,17 @@ export default async function AcademicCoursesPage() {
       throw new Error(`courses: academic details missing for course ${course.id}`);
     }
     const title = `${schoolClass.name} · ${subject.name} · ${term.name} (${term.yearName})`;
-    const group = groups.get(title) ?? { title, courseNames: [] };
-    group.courseNames.push(course.name?.trim() || "Untitled course");
-    groups.set(title, group);
+    const group = groupsMap.get(title) ?? { title, courses: [] };
+    group.courses.push({
+      id: course.id,
+      name: course.name?.trim() || "Untitled course",
+    });
+    groupsMap.set(title, group);
   }
+
+  const groups = [...groupsMap.values()].sort((left, right) =>
+    left.title.localeCompare(right.title),
+  );
 
   return (
     <main className="min-w-0 flex-1">
@@ -123,35 +130,11 @@ export default async function AcademicCoursesPage() {
 
       <div className="space-y-6 p-4 lg:p-8">
         <AcademicSubNav />
-        <div className="flex justify-end">
-          <AddCourseButton
-            classSubjects={classSubjectOptions}
-            terms={termOptions}
-          />
-        </div>
-        {groups.size === 0 ? (
-          <p className="rounded-xl border border-line bg-surface p-6 text-sm text-ink-secondary">
-            No courses yet. Link a subject to a class or add a course manually.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {[...groups.values()]
-              .sort((left, right) => left.title.localeCompare(right.title))
-              .map((group) => (
-              <section
-                key={group.title}
-                className="rounded-xl border border-line bg-surface p-5 shadow-sm"
-              >
-                <h2 className="font-semibold text-ink">{group.title}</h2>
-                <ul className="mt-3 space-y-2 text-sm text-ink-secondary">
-                  {group.courseNames.map((name, index) => (
-                    <li key={`${name}-${index}`}>{name}</li>
-                  ))}
-                </ul>
-              </section>
-              ))}
-          </div>
-        )}
+        <CoursesPanel
+          groups={groups}
+          classSubjects={classSubjectOptions}
+          terms={termOptions}
+        />
       </div>
     </main>
   );

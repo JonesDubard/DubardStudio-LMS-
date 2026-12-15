@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/shared/BackLink";
 import { GradeRosterForm } from "@/components/teacher/GradeRosterForm";
@@ -10,6 +11,7 @@ import {
   getSubmissionsForAssessment,
 } from "@/lib/queries/assessments";
 import { createClient } from "@/lib/supabase/server";
+import { buttonSecondary } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Grade Assessment",
@@ -51,9 +53,17 @@ export default async function AssessmentSubmissionsPage({
             Due {new Date(assessment.dueDate).toLocaleString("en-GB")}
           </p>
         ) : null}
-        {assessment.status === "draft" ? (
-          <PublishAssessmentButton assessmentId={assessment.id} className="mt-4" />
-        ) : null}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link
+            href={`/teacher/assessments/${assessment.id}/edit`}
+            className={buttonSecondary}
+          >
+            Edit
+          </Link>
+          {assessment.status === "draft" ? (
+            <PublishAssessmentButton assessmentId={assessment.id} />
+          ) : null}
+        </div>
       </header>
 
       <div className="p-4 lg:p-8">

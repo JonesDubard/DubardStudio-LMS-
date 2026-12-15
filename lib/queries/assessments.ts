@@ -6,7 +6,9 @@ import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { firstZodMessage } from "@/lib/academic/schema";
 import {
   createAssessmentSchema,
+  updateAssessmentSchema,
   type CreateAssessmentInput,
+  type UpdateAssessmentInput,
 } from "@/lib/assessments/schema";
 import { getLessonById } from "@/lib/queries/lessons";
 import { createClient } from "@/lib/supabase/server";
@@ -387,6 +389,71 @@ export async function createAssessment(
   revalidatePath("/teacher/assignments");
   revalidatePath("/feed");
   return { ok: true, id };
+}
+
+export async function updateAssessment(
+  assessmentId: string,
+  input: UpdateAssessmentInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      assessmentId,
+    )
+  ) {
+    return fail("That assessment is not available.");
+  }
+
+  const parsed = updateAssessmentSchema.safeParse(input);
+  if (!parsed.success) return fail(firstZodMessage(parsed.error));
+
+  const supabase = await createClient();
+  const session = await requireSession(supabase);
+  if ("ok" in session) return session;
+
+  const assessment = await getAssessmentDetails(supabase, assessmentId);
+  if (!assessment) return fail("That assessment is not available.");
+  if (assessment.type !== parsed.data.type) {
+    return fail("Assessment type cannot be changed after creation.");
+  }
+
+  const dueDate =
+    parsed.data.dueDate.trim() === ""
+      ? null
+      : new Date(parsed.data.dueDate).toISOString();
+  if (dueDate !== null && Number.isNaN(Date.parse(dueDate))) {
+    return fail("Enter a valid due date.");
+  }
+  const maxScore =
+    parsed.data.maxScore.trim() === "" ? null : Number(parsed.data.maxScore);
+  const instructions = parsed.data.instructions?.trim() || null;
+
+  const { data, error } = await supabase
+    .from("assessments")
+    .update({
+      title: parsed.data.title,
+      instructions,
+      due_date: dueDate,
+      max_score: maxScore,
+    })
+    .eq("id", assessmentId)
+    .select("id")
+    .returns<{ id: string }[]>();
+
+  if (error) return fail(dbMessage(error));
+  if (!data || data.length === 0) {
+    return fail("The assessment was not updated.");
+  }
+
+  revalidatePath("/teacher/assignments");
+  revalidatePath(`/teacher/assessments/${assessmentId}/submissions`);
+  revalidatePath(`/teacher/assessments/${assessmentId}/edit`);
+  revalidatePath(`/assignments/${assessmentId}`);
+  revalidatePath("/assignments");
+  revalidatePath("/feed");
+  if (assessment.lessonId) {
+    revalidatePath(`/teacher/lessons/${assessment.lessonId}`);
+  }
+  return { ok: true };
 }
 
 export async function publishAssessment(

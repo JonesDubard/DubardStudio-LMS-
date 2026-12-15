@@ -61,7 +61,7 @@ export function SubmitAssignmentForm({
         <input
           id="submission-file"
           type="file"
-          accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
           className="mt-1 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />

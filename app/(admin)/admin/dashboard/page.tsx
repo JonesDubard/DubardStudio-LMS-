@@ -9,7 +9,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { CreateAnnouncementModal } from "@/components/admin/CreateAnnouncementModal";
 import { AdminOnboardingChecklist } from "@/components/admin/AdminOnboardingChecklist";
-import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
+import { AnnouncementManageList } from "@/components/shared/AnnouncementManageList";
 import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
 import { buildAdminOnboardingChecklist } from "@/lib/academic/onboarding-checklist";
 import { readShellBrand } from "@/lib/branding/shell";
@@ -148,20 +148,16 @@ export default async function AdminDashboardPage() {
           <p className="mt-1 text-sm text-ink-secondary">
             Latest announcements for the school.
           </p>
-          {announcements.length === 0 ? (
-            <p className="mt-4 text-sm text-ink-secondary">No notices yet.</p>
-          ) : (
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-              {announcements.map((announcement) => (
-                <AnnouncementCard
-                  key={announcement.id}
-                  category={announcement.category}
-                  title={announcement.title}
-                  description={announcement.description}
-                />
-              ))}
-            </div>
-          )}
+          <AnnouncementManageList
+            announcements={announcements.map((announcement) => ({
+              id: announcement.id,
+              category: announcement.category,
+              title: announcement.title,
+              description: announcement.description,
+              audience: announcement.audience,
+              canManage: true,
+            }))}
+          />
         </section>
 
         <AdminOnboardingChecklist {...onboarding} />
