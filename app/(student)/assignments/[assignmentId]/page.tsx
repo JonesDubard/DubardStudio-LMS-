@@ -38,7 +38,7 @@ export default async function AssignmentPage({
         eyebrow={assessment.type}
         title={assessment.title}
         backHref="/feed"
-        backLabel="Back to Home"
+        backLabel="Back to Learning Feed"
       />
       <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-6 md:px-8">
         {assessment.dueDate ? (

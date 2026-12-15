@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Inbox } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Download, Inbox } from "lucide-react";
 import { ChildSwitcher, NoLinkedChildren } from "@/components/parent/ChildSwitcher";
 import { AssignmentCards, GradeCards } from "@/components/parent/ParentCards";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
@@ -13,6 +14,41 @@ import { surfaceCard } from "@/lib/ui/styles";
 export const metadata: Metadata = {
   title: "Parent Home",
 };
+
+function childHref(path: string, childId: string | null) {
+  return childId ? `${path}?child=${encodeURIComponent(childId)}` : path;
+}
+
+function LibraryOfflineCards({ childId }: { childId: string | null }) {
+  return (
+    <section className="grid grid-cols-2 gap-3">
+      <Link
+        href={childHref("/parent/library", childId)}
+        className={`${surfaceCard} flex items-center gap-3 p-4 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-md`}
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-primary">
+          <BookOpen size={18} strokeWidth={1.75} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">Library</p>
+          <p className="text-xs text-ink-secondary">Lessons and materials</p>
+        </div>
+      </Link>
+      <Link
+        href={childHref("/parent/offline", childId)}
+        className={`${surfaceCard} flex items-center gap-3 p-4 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-md`}
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-primary">
+          <Download size={18} strokeWidth={1.75} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">Offline</p>
+          <p className="text-xs text-ink-secondary">Saved for later</p>
+        </div>
+      </Link>
+    </section>
+  );
+}
 
 export default async function ParentHomePage({
   searchParams,
@@ -31,7 +67,10 @@ export default async function ParentHomePage({
       <PageHeader variant="greeting" eyebrow="Parent Home" title={view.greeting} />
       <main className="space-y-8 px-4 py-6 md:px-8">
         {!view.selected ? (
-          <NoLinkedChildren />
+          <>
+            <NoLinkedChildren />
+            <LibraryOfflineCards childId={null} />
+          </>
         ) : (
           <>
             <ChildSwitcher
@@ -56,6 +95,8 @@ export default async function ParentHomePage({
                 </p>
               )}
             </section>
+
+            <LibraryOfflineCards childId={view.selected.id} />
 
             <section className="space-y-3">
               <h2 className="text-sm font-semibold tracking-tight text-ink">

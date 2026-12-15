@@ -81,7 +81,7 @@ export default async function LessonPage({
         eyebrow={`${lesson.className} · ${lesson.subjectName}`}
         title={lesson.title}
         backHref="/feed"
-        backLabel="Back to Home"
+        backLabel="Back to Learning Feed"
         action={
           offlineIdentity ? (
             <SaveOfflineButton

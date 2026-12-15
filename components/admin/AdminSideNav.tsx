@@ -71,9 +71,9 @@ const navItems: {
   },
   {
     label: "Settings",
-    href: "/settings",
+    href: "/admin/settings",
     icon: Settings,
-    match: (path: string) => path.startsWith("/settings"),
+    match: (path: string) => path.startsWith("/admin/settings"),
   },
 ];
 

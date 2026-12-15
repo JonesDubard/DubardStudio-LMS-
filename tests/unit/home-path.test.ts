@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   homePathForRoles,
   homePathFromAccessToken,
+  settingsPathForRoles,
+  settingsPathFromAccessToken,
   tenantRootRedirectPath,
 } from "../../lib/auth/home-path";
 
@@ -30,6 +32,28 @@ describe("homePathForRoles", () => {
       "/admin/dashboard",
     );
     expect(homePathFromAccessToken(undefined)).toBe("/feed");
+  });
+});
+
+describe("settingsPathForRoles", () => {
+  it("routes each school role to settings under its layout", () => {
+    expect(settingsPathForRoles(["school_admin"])).toBe("/admin/settings");
+    expect(settingsPathForRoles(["teacher"])).toBe("/teacher/settings");
+    expect(settingsPathForRoles(["student"])).toBe("/settings");
+    expect(settingsPathForRoles(["parent"])).toBe("/parent/settings");
+  });
+
+  it("prefers the platform console when that role is present", () => {
+    expect(settingsPathForRoles(["school_admin", "platform_admin"])).toBe(
+      "/platform/dashboard",
+    );
+  });
+
+  it("reads the destination from an access token", () => {
+    expect(settingsPathFromAccessToken(token({ app_roles: ["teacher"] }))).toBe(
+      "/teacher/settings",
+    );
+    expect(settingsPathFromAccessToken(undefined)).toBe("/settings");
   });
 });
 

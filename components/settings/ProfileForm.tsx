@@ -10,7 +10,11 @@ import {
   fieldControl,
   surfaceCard,
 } from "@/lib/ui/styles";
-import { removeProfilePhoto, updateProfile, uploadProfilePhoto } from "./actions";
+import {
+  removeProfilePhoto,
+  updateProfile,
+  uploadProfilePhoto,
+} from "@/app/settings/actions";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_LIMIT = 2 * 1024 * 1024;

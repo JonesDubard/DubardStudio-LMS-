@@ -4,6 +4,7 @@ import { Award, BookOpen, Download, Home, School, Settings } from "lucide-react"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavIconBadge } from "@/components/shared/NavIconBadge";
+import { SchoolMark } from "@/components/shared/SchoolMark";
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import {
   desktopSideNav,
@@ -55,7 +56,13 @@ const items = [
   },
 ] as const;
 
-export function BottomNav() {
+export function BottomNav({
+  schoolName = "School",
+  logoUrl = null,
+}: {
+  schoolName?: string;
+  logoUrl?: string | null;
+}) {
   const pathname = usePathname();
 
   const dockClass =
@@ -65,10 +72,11 @@ export function BottomNav() {
     <>
       <aside className={desktopSideNav} aria-label="Student">
         <div className="mb-6 flex flex-col items-center lg:mb-8 lg:items-start lg:px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-subtle text-brand-primary">
-            <School size={18} strokeWidth={1.75} aria-hidden />
-          </div>
+          <SchoolMark src={logoUrl} schoolName={schoolName} />
           <p className={`mt-3 text-xs font-medium text-ink-muted ${navLabel}`}>Student</p>
+          <p className={`mt-0.5 max-w-full truncate text-sm font-semibold text-ink ${navLabel}`}>
+            {schoolName}
+          </p>
         </div>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           {items.map((item) => {
@@ -115,7 +123,7 @@ export function BottomNav() {
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                     active
-                      ? "bg-emeraldBrand/15 text-emeraldBrand"
+                      ? "bg-brand-subtle text-brand-primary"
                       : "text-ink-muted"
                   }`}
                 >

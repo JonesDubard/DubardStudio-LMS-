@@ -143,7 +143,7 @@ export function MobileNavBar({
                 >
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                      item.active ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
+                      item.active ? "bg-brand-subtle text-brand-primary" : "text-ink-muted"
                     }`}
                   >
                     <Icon size={18} strokeWidth={1.75} aria-hidden />
@@ -167,7 +167,7 @@ export function MobileNavBar({
             >
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                  moreActive ? "bg-emeraldBrand/15 text-emeraldBrand" : "text-ink-muted"
+                  moreActive ? "bg-brand-subtle text-brand-primary" : "text-ink-muted"
                 }`}
               >
                 <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden />

@@ -88,6 +88,9 @@ export async function updateProfile(input: {
   }
 
   revalidatePath("/settings");
+  revalidatePath("/parent/settings");
+  revalidatePath("/teacher/settings");
+  revalidatePath("/admin/settings");
   revalidatePath("/feed");
   revalidatePath("/teacher/home");
   revalidatePath("/parent/home");
@@ -115,6 +118,9 @@ async function helperMessage(error: unknown): Promise<string> {
 
 function revalidatePhotoPages() {
   revalidatePath("/settings");
+  revalidatePath("/parent/settings");
+  revalidatePath("/teacher/settings");
+  revalidatePath("/admin/settings");
   revalidatePath("/feed");
   revalidatePath("/teacher/home");
   revalidatePath("/parent/home");

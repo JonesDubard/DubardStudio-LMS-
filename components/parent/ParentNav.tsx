@@ -32,15 +32,14 @@ const sideItems: {
   { href: "/parent/library", label: "Library", icon: BookOpen },
   { href: "/parent/offline", label: "Offline", icon: Download },
   { href: "/parent/grades", label: "Grades", icon: Award },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/parent/settings", label: "Settings", icon: Settings },
 ];
 
 const dockHrefs = [
   "/parent/home",
   "/parent/assignments",
-  "/parent/offline",
   "/parent/grades",
-  "/parent/library",
+  "/parent/settings",
 ];
 
 export function ParentNav({
@@ -100,7 +99,7 @@ export function ParentNav({
       </aside>
 
       <nav aria-label="Parent" className={mobileDock}>
-        <div className="mx-auto grid w-full grid-cols-5">
+        <div className="mx-auto grid w-full grid-cols-4">
           {dockItems.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -118,7 +117,7 @@ export function ParentNav({
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                     active
-                      ? "bg-emeraldBrand/15 text-emeraldBrand"
+                      ? "bg-brand-subtle text-brand-primary"
                       : "text-ink-muted"
                   }`}
                 >

@@ -16,6 +16,22 @@ export function homePathForRoles(roles: readonly string[]): string {
   return "/feed";
 }
 
+const SETTINGS_BY_ROLE: { role: string; path: string }[] = [
+  { role: "platform_admin", path: "/platform/dashboard" },
+  { role: "school_admin", path: "/admin/settings" },
+  { role: "teacher", path: "/teacher/settings" },
+  { role: "student", path: "/settings" },
+  { role: "parent", path: "/parent/settings" },
+];
+
+/** Settings URL under the matching persona layout chrome. */
+export function settingsPathForRoles(roles: readonly string[]): string {
+  for (const entry of SETTINGS_BY_ROLE) {
+    if (roles.includes(entry.role)) return entry.path;
+  }
+  return "/settings";
+}
+
 export function tenantRootRedirectPath(
   tenantSubdomain: string | null,
   authenticated: boolean,
@@ -28,4 +44,9 @@ export function tenantRootRedirectPath(
 export function homePathFromAccessToken(accessToken: string | undefined): string {
   if (!accessToken) return "/feed";
   return homePathForRoles(readAccessTokenClaims(accessToken).app_roles);
+}
+
+export function settingsPathFromAccessToken(accessToken: string | undefined): string {
+  if (!accessToken) return "/settings";
+  return settingsPathForRoles(readAccessTokenClaims(accessToken).app_roles);
 }
