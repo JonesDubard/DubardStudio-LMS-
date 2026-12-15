@@ -1,6 +1,8 @@
 /**
- * Parent reads. RLS limits rows to the signed-in parent's linked children.
- * Do not filter tenant_id here.
+ * Parent reads. Children, their work and their lessons come from the 0051 database functions
+ * (parent_children_list, parent_child_work, parent_child_lessons), which check that the caller is an
+ * active parent of the school and that the child is theirs. Grades still read the tables, where RLS
+ * limits rows to the parent's linked children. Do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getChildTermAttendance } from "@/lib/queries/attendance";
@@ -48,6 +50,9 @@ export type ParentView = {
   selected: ParentChild | null;
   upcoming: ParentAssignment[];
   overdue: ParentAssignment[];
+  /** Cursor for the next page of each list, or null on the last page. */
+  upcomingNext: string | null;
+  overdueNext: string | null;
   grades: ParentGrade[];
   attendance: ParentAttendanceSummary | null;
 };
@@ -144,30 +149,9 @@ async function parentDisplayName(supabase: SupabaseClient): Promise<string> {
 }
 
 async function linkedChildren(supabase: SupabaseClient): Promise<ParentChild[]> {
-  const linkResult = await supabase
-    .from("parent_children")
-    .select("student_id")
-    .returns<{ student_id: string }[]>();
-  const links = unwrap("parent_children", linkResult);
-  if (links.length === 0) return [];
-
-  const profileResult = await supabase
-    .from("profiles")
-    .select("id, full_name")
-    .in(
-      "id",
-      unique(links.map((link) => link.student_id)),
-    )
-    .returns<{ id: string; full_name: string | null }[]>();
-  const profiles = unwrap("profiles", profileResult);
-  const nameById = new Map(profiles.map((row) => [row.id, row.full_name?.trim() || "Student"]));
-
-  return links
-    .map((link) => ({
-      id: link.student_id,
-      name: nameById.get(link.student_id) ?? "Student",
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const { data, error } = await supabase.rpc("parent_children_list");
+  if (error) throw new Error(`parent_children_list: ${error.message}`);
+  return (data as { children: ParentChild[] }).children;
 }
 
 async function subjectByCourse(
@@ -249,84 +233,71 @@ async function subjectByCourse(
   return subjectByCourseId;
 }
 
-async function assignmentsFor(
+export type ParentWorkList = "upcoming" | "overdue";
+
+type PageAnswer<T> = {
+  items: T[];
+  paging: { page_size: number; next_cursor: string | null };
+};
+
+type WorkRow = {
+  id: string;
+  title: string;
+  type: string;
+  due_date: string | null;
+  status: ParentWorkList;
+  course_id: string;
+  class_name: string;
+  subject_name: string;
+};
+
+export const PARENT_PAGE_SIZE = 20;
+
+/** Calls one paged parent function; a stale or edited ?cursor= falls back to the first page. */
+async function parentPage<T>(
   supabase: SupabaseClient,
-  studentId: string,
-  now: Date,
-): Promise<{ upcoming: ParentAssignment[]; overdue: ParentAssignment[] }> {
-  const subjects = await subjectByCourse(supabase, studentId);
-  const courseIds = [...subjects.keys()];
-  if (courseIds.length === 0) return { upcoming: [], overdue: [] };
-
-  const result = await supabase
-    .from("assessments")
-    .select("id, course_id, title, due_date, max_score, type")
-    .in("course_id", courseIds)
-    .eq("status", "published")
-    .returns<AssessmentRow[]>();
-  const rows = unwrap("assessments", result);
-
-  const assessmentIds = rows.map((row) => row.id);
-  const submittedIds = new Set<string>();
-  const releasedGradeIds = new Set<string>();
-
-  if (assessmentIds.length > 0) {
-    const submissionResult = await supabase
-      .from("submissions")
-      .select("assessment_id, status")
-      .eq("student_id", studentId)
-      .in("assessment_id", assessmentIds)
-      .returns<{ assessment_id: string; status: string }[]>();
-    for (const row of unwrap("submissions", submissionResult)) {
-      if (row.status === "submitted" || row.status === "resubmitted") {
-        submittedIds.add(row.assessment_id);
-      }
+  fn: "parent_child_work" | "parent_child_lessons",
+  args: Record<string, unknown>,
+  cursor: string | null,
+): Promise<PageAnswer<T>> {
+  const { data, error } = await supabase.rpc(fn, { ...args, p_cursor: cursor });
+  if (error) {
+    if (cursor && error.message.startsWith("invalid_cursor")) {
+      return parentPage<T>(supabase, fn, args, null);
     }
-
-    const gradeResult = await supabase
-      .from("grades")
-      .select("assessment_id")
-      .eq("student_id", studentId)
-      .in("assessment_id", assessmentIds)
-      .not("released_at", "is", null)
-      .returns<{ assessment_id: string }[]>();
-    for (const row of unwrap("grades", gradeResult)) {
-      releasedGradeIds.add(row.assessment_id);
-    }
+    throw new Error(`${fn}: ${error.message}`);
   }
+  return data as PageAnswer<T>;
+}
 
-  const upcoming: ParentAssignment[] = [];
-  const overdue: ParentAssignment[] = [];
-  const sorted = [...rows].sort((a, b) => {
-    if (!a.due_date) return 1;
-    if (!b.due_date) return -1;
-    return new Date(a.due_date).getTime() - new Date(b.due_date).getTime();
-  });
+export function parentAssignmentFrom(row: WorkRow): ParentAssignment {
+  return {
+    id: row.id,
+    title: row.title,
+    subjectName: row.subject_name,
+    dueDate: row.due_date,
+    dueLabel: row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date",
+    status: row.status,
+  };
+}
 
-  for (const row of sorted) {
-    const pastDue =
-      row.due_date !== null && new Date(row.due_date).getTime() < now.getTime();
-    const overdueWork =
-      pastDue &&
-      row.type === "assignment" &&
-      !submittedIds.has(row.id) &&
-      !releasedGradeIds.has(row.id);
-
-    if (pastDue && !overdueWork) continue;
-
-    const item: ParentAssignment = {
-      id: row.id,
-      title: row.title,
-      subjectName: subjects.get(row.course_id) ?? "Subject",
-      dueDate: row.due_date,
-      dueLabel: row.due_date ? `Due ${formatDue(row.due_date)}` : "No due date",
-      status: overdueWork ? "overdue" : "upcoming",
-    };
-    if (overdueWork) overdue.push(item);
-    else upcoming.push(item);
-  }
-
-  return { upcoming, overdue };
+export async function listParentWork(
+  supabase: SupabaseClient,
+  childId: string,
+  list: ParentWorkList,
+  cursor: string | null = null,
+  pageSize = PARENT_PAGE_SIZE,
+): Promise<{ items: ParentAssignment[]; nextCursor: string | null }> {
+  const answer = await parentPage<WorkRow>(
+    supabase,
+    "parent_child_work",
+    { p_child_id: childId, p_list: list, p_page_size: pageSize },
+    cursor,
+  );
+  return {
+    items: answer.items.map(parentAssignmentFrom),
+    nextCursor: answer.paging.next_cursor,
+  };
 }
 
 async function gradesFor(supabase: SupabaseClient, studentId: string): Promise<ParentGrade[]> {
@@ -380,135 +351,42 @@ export type ParentLessonSummary = {
   publishedAt: string | null;
 };
 
+type LessonRow = {
+  id: string;
+  title: string;
+  published_at: string | null;
+  class_name: string;
+  subject_name: string;
+};
+
 export async function listParentPublishedLessons(
   supabase: SupabaseClient,
   studentId: string,
-): Promise<ParentLessonSummary[]> {
-  const enrollmentResult = await supabase
-    .from("enrollments")
-    .select("class_id, academic_year_id")
-    .eq("student_id", studentId)
-    .eq("status", "active")
-    .returns<EnrollmentRow[]>();
-  const enrollments = unwrap("enrollments", enrollmentResult);
-  if (enrollments.length === 0) return [];
-
-  const classIds = unique(enrollments.map((row) => row.class_id));
-  const [classSubjectResult, classResult] = await Promise.all([
-    supabase
-      .from("class_subjects")
-      .select("id, class_id, subject_id")
-      .in("class_id", classIds)
-      .returns<ClassSubjectRow[]>(),
-    supabase
-      .from("classes")
-      .select("id, name")
-      .in("id", classIds)
-      .returns<NamedRow[]>(),
-  ]);
-  const classSubjects = unwrap("class_subjects", classSubjectResult);
-  const classNameById = new Map(
-    unwrap("classes", classResult).map((row) => [row.id, row.name]),
+  cursor: string | null = null,
+): Promise<{ lessons: ParentLessonSummary[]; nextCursor: string | null }> {
+  const answer = await parentPage<LessonRow>(
+    supabase,
+    "parent_child_lessons",
+    { p_child_id: studentId, p_page_size: PARENT_PAGE_SIZE },
+    cursor,
   );
-  if (classSubjects.length === 0) return [];
-
-  const courseResult = await supabase
-    .from("courses")
-    .select("id, class_subject_id, term_id")
-    .in(
-      "class_subject_id",
-      classSubjects.map((row) => row.id),
-    )
-    .returns<CourseRow[]>();
-  const courses = unwrap("courses", courseResult);
-  if (courses.length === 0) return [];
-
-  const [termResult, subjectResult] = await Promise.all([
-    supabase
-      .from("terms")
-      .select("id, academic_year_id")
-      .in(
-        "id",
-        unique(courses.map((row) => row.term_id)),
-      )
-      .returns<TermRow[]>(),
-    supabase
-      .from("subjects")
-      .select("id, name")
-      .in(
-        "id",
-        unique(classSubjects.map((row) => row.subject_id)),
-      )
-      .returns<NamedRow[]>(),
-  ]);
-  const terms = unwrap("terms", termResult);
-  const subjectNameById = new Map(
-    unwrap("subjects", subjectResult).map((row) => [row.id, row.name]),
-  );
-
-  const yearsByClass = new Map<string, Set<string>>();
-  for (const enrollment of enrollments) {
-    const years = yearsByClass.get(enrollment.class_id) ?? new Set<string>();
-    years.add(enrollment.academic_year_id);
-    yearsByClass.set(enrollment.class_id, years);
-  }
-
-  const classSubjectById = new Map(classSubjects.map((row) => [row.id, row]));
-  const termYearById = new Map(terms.map((row) => [row.id, row.academic_year_id]));
-  const courseMeta = new Map<
-    string,
-    { subjectName: string; className: string }
-  >();
-
-  for (const course of courses) {
-    const classSubject = classSubjectById.get(course.class_subject_id);
-    const yearId = termYearById.get(course.term_id);
-    if (!classSubject || !yearId) continue;
-    if (!yearsByClass.get(classSubject.class_id)?.has(yearId)) continue;
-    courseMeta.set(course.id, {
-      subjectName: subjectNameById.get(classSubject.subject_id) ?? "Subject",
-      className: classNameById.get(classSubject.class_id) ?? "Class",
-    });
-  }
-
-  const courseIds = [...courseMeta.keys()];
-  if (courseIds.length === 0) return [];
-
-  const lessonResult = await supabase
-    .from("lessons")
-    .select("id, course_id, title, published_at")
-    .in("course_id", courseIds)
-    .eq("status", "published")
-    .order("published_at", { ascending: false })
-    .returns<
-      {
-        id: string;
-        course_id: string;
-        title: string;
-        published_at: string | null;
-      }[]
-    >();
-  const lessons = unwrap("lessons", lessonResult);
-
-  return lessons.flatMap((lesson) => {
-    const meta = courseMeta.get(lesson.course_id);
-    if (!meta) return [];
-    return [
-      {
-        id: lesson.id,
-        title: lesson.title,
-        subjectName: meta.subjectName,
-        className: meta.className,
-        publishedAt: lesson.published_at,
-      },
-    ];
-  });
+  return {
+    lessons: answer.items.map((row) => ({
+      id: row.id,
+      title: row.title,
+      subjectName: row.subject_name,
+      className: row.class_name,
+      publishedAt: row.published_at,
+    })),
+    nextCursor: answer.paging.next_cursor,
+  };
 }
 
 export async function getParentView(
   supabase: SupabaseClient,
   childId: string | undefined,
   now = new Date(),
+  cursors: { upcoming?: string | null; overdue?: string | null } = {},
 ): Promise<ParentView> {
   const [children, displayName] = await Promise.all([
     linkedChildren(supabase),
@@ -523,13 +401,16 @@ export async function getParentView(
       selected: null,
       upcoming: [],
       overdue: [],
+      upcomingNext: null,
+      overdueNext: null,
       grades: [],
       attendance: null,
     };
   }
 
-  const [{ upcoming, overdue }, grades, attendance] = await Promise.all([
-    assignmentsFor(supabase, selected.id, now),
+  const [upcoming, overdue, grades, attendance] = await Promise.all([
+    listParentWork(supabase, selected.id, "upcoming", cursors.upcoming ?? null),
+    listParentWork(supabase, selected.id, "overdue", cursors.overdue ?? null),
     gradesFor(supabase, selected.id),
     getChildTermAttendance(supabase, selected.id),
   ]);
@@ -538,8 +419,10 @@ export async function getParentView(
     greeting,
     children,
     selected,
-    upcoming,
-    overdue,
+    upcoming: upcoming.items,
+    overdue: overdue.items,
+    upcomingNext: upcoming.nextCursor,
+    overdueNext: overdue.nextCursor,
     grades,
     attendance,
   };
