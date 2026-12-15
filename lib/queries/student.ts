@@ -702,6 +702,7 @@ export async function getStudentGradeGroups(
     .select("id, assessment_id, score, feedback, released_at")
     .eq("student_id", userData.user.id)
     .not("released_at", "is", null)
+    .not("score", "is", null)
     .order("released_at", { ascending: false })
     .returns<
       {

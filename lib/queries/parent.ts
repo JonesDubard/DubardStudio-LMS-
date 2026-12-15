@@ -68,6 +68,7 @@ type AssessmentRow = {
   title: string;
   due_date: string | null;
   max_score: number | string | null;
+  type?: "assignment" | "quiz" | "test" | "exam" | string;
 };
 
 type GradeRow = {
@@ -259,11 +260,40 @@ async function assignmentsFor(
 
   const result = await supabase
     .from("assessments")
-    .select("id, course_id, title, due_date, max_score")
+    .select("id, course_id, title, due_date, max_score, type")
     .in("course_id", courseIds)
     .eq("status", "published")
     .returns<AssessmentRow[]>();
   const rows = unwrap("assessments", result);
+
+  const assessmentIds = rows.map((row) => row.id);
+  const submittedIds = new Set<string>();
+  const releasedGradeIds = new Set<string>();
+
+  if (assessmentIds.length > 0) {
+    const submissionResult = await supabase
+      .from("submissions")
+      .select("assessment_id, status")
+      .eq("student_id", studentId)
+      .in("assessment_id", assessmentIds)
+      .returns<{ assessment_id: string; status: string }[]>();
+    for (const row of unwrap("submissions", submissionResult)) {
+      if (row.status === "submitted" || row.status === "resubmitted") {
+        submittedIds.add(row.assessment_id);
+      }
+    }
+
+    const gradeResult = await supabase
+      .from("grades")
+      .select("assessment_id")
+      .eq("student_id", studentId)
+      .in("assessment_id", assessmentIds)
+      .not("released_at", "is", null)
+      .returns<{ assessment_id: string }[]>();
+    for (const row of unwrap("grades", gradeResult)) {
+      releasedGradeIds.add(row.assessment_id);
+    }
+  }
 
   const upcoming: ParentAssignment[] = [];
   const overdue: ParentAssignment[] = [];
@@ -274,7 +304,16 @@ async function assignmentsFor(
   });
 
   for (const row of sorted) {
-    const overdueWork = row.due_date !== null && new Date(row.due_date).getTime() < now.getTime();
+    const pastDue =
+      row.due_date !== null && new Date(row.due_date).getTime() < now.getTime();
+    const overdueWork =
+      pastDue &&
+      row.type === "assignment" &&
+      !submittedIds.has(row.id) &&
+      !releasedGradeIds.has(row.id);
+
+    if (pastDue && !overdueWork) continue;
+
     const item: ParentAssignment = {
       id: row.id,
       title: row.title,
@@ -296,6 +335,7 @@ async function gradesFor(supabase: SupabaseClient, studentId: string): Promise<P
     .select("id, assessment_id, score, feedback, released_at")
     .eq("student_id", studentId)
     .not("released_at", "is", null)
+    .not("score", "is", null)
     .order("released_at", { ascending: false })
     .returns<GradeRow[]>();
   const grades = unwrap("grades", gradeResult);

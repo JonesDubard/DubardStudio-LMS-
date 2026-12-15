@@ -396,6 +396,10 @@ async function writeGrade(
   feedback: string | null,
   release: boolean,
 ): Promise<{ ok: false; error: string } | null> {
+  if (release && score === null) {
+    return fail("Enter a score before releasing.");
+  }
+
   const existing = await supabase
     .from("grades")
     .select("id, released_at")
@@ -468,9 +472,13 @@ export async function gradeSubmission(
   feedback: string,
   release: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const numeric = Number(score);
-  if (!Number.isFinite(numeric) || numeric < 0) {
+  const trimmed = score.trim();
+  const numeric = trimmed === "" ? null : Number(trimmed);
+  if (numeric !== null && (!Number.isFinite(numeric) || numeric < 0)) {
     return fail("Enter a score of 0 or more.");
+  }
+  if (release && numeric === null) {
+    return fail("Enter a score before releasing.");
   }
 
   const supabase = await createClient();
@@ -522,6 +530,9 @@ export async function saveGrades(
     const numeric = row.score.trim() === "" ? null : Number(row.score);
     if (numeric !== null && (!Number.isFinite(numeric) || numeric < 0)) {
       return fail(`Enter a valid score for ${row.studentId}.`);
+    }
+    if (release && numeric === null) {
+      return fail("Enter a score before releasing.");
     }
     const rejected = await writeGrade(
       supabase,
