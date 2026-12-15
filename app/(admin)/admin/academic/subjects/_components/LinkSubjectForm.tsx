@@ -27,7 +27,7 @@ export function LinkSubjectForm({
   classes: Option[];
   subjects: Option[];
   defaultValues: ClassSubjectInput;
-  onDone: () => void;
+  onDone: (warning?: string) => void;
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<ClassSubjectInput>({
@@ -42,7 +42,7 @@ export function LinkSubjectForm({
       setServerError(result.error);
       return;
     }
-    onDone();
+    onDone(result.warning);
   }
 
   return (

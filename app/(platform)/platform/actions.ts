@@ -15,6 +15,10 @@ import {
   removeSchoolAdmin as removeSchoolAdminFor,
   removeSchoolAdminError,
 } from "@/lib/people/removeSchoolAdmin";
+import {
+  createDefaultAcademicSeedStore,
+  seedDefaultAcademicShape as seedAcademicShape,
+} from "@/lib/platform/academic-seed";
 
 type ActionResult =
   | {
@@ -191,6 +195,11 @@ export async function createTenant(input: {
   if (typeof created.data !== "string")
     return fail("The school was not created.");
 
+  const academicSeed = await seedDefaultAcademicShape(created.data);
+  const academicNotice = academicSeed.ok
+    ? undefined
+    : "The school was created, but its default academic setup did not finish. Complete the Academic setup before inviting the first teacher.";
+
   const invite = await inviteFirstSchoolAdmin(
     {
       id: created.data,
@@ -216,6 +225,7 @@ export async function createTenant(input: {
       id: created.data,
       inviteSent: false,
       inviteWarning: inviteWarningMessage(invite.code),
+      ...(academicNotice ? { notice: academicNotice } : {}),
     };
   }
   if (!invite.sent) {
@@ -230,9 +240,43 @@ export async function createTenant(input: {
       id: created.data,
       inviteSent: false,
       inviteWarning: inviteWarningMessage(invite.emailError),
+      ...(academicNotice ? { notice: academicNotice } : {}),
     };
   }
-  return { ok: true, id: created.data, inviteSent: true };
+  return {
+    ok: true,
+    id: created.data,
+    inviteSent: true,
+    ...(academicNotice ? { notice: academicNotice } : {}),
+  };
+}
+
+export async function seedDefaultAcademicShape(
+  tenantId: string,
+): Promise<ActionResult> {
+  if (!z.string().uuid().safeParse(tenantId).success) {
+    return fail("That school was not found.");
+  }
+
+  const session = await requirePlatformAdmin();
+  if (isDenied(session)) return session;
+
+  try {
+    await seedAcademicShape(
+      createDefaultAcademicSeedStore(session.admin),
+      tenantId,
+    );
+    revalidatePath("/platform/tenants");
+    return { ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    console.error("tenant.default_academic_setup_failed", {
+      tenantId,
+      actorId: session.userId,
+      error: message,
+    });
+    return fail("Default academic setup could not be completed.");
+  }
 }
 
 export async function resendFirstAdminInvite(

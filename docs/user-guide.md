@@ -37,11 +37,11 @@ The school name is already in place when your LearnGrid address is opened for th
 
 Open the school on a phone after you save. Check that the logo is readable and the buttons are easy to see in daylight.
 
-### How to create Academic Years, Terms, Classes, and Subjects
+### How to create Academic Years, Terms, Classes, Subjects, and Courses
 
-Do this before you assign teachers or students. LearnGrid needs one current year, then terms inside that year, then classes and subjects.
+Do this before you assign teachers or students. LearnGrid needs one current year, terms inside that year, classes and subjects.
 
-1. Open **Academic**. The overview lists the setup in order: Academic Years, Terms, Classes, Subjects.
+1. Open **Academic**. The overview lists the setup in order: Academic Years, Terms, Classes, Subjects, Courses.
 2. Open **Years**, or select **Add academic year** on the overview.
 3. Enter a **Name** people will recognise, such as `2026–2027`.
 4. Enter the **Start date** and **End date**.
@@ -53,8 +53,9 @@ Do this before you assign teachers or students. LearnGrid needs one current year
 10. Open **Classes** and select **Add class**. Enter the class name the way staff already say it, such as `Grade 5` or `JSS 1`. Select **Save**. Repeat for each class in the pilot.
 11. Open **Subjects** and select **Add subject**. Enter the subject name, such as `Mathematics`. Select **Save**.
 12. Still on **Subjects**, select **Link to class**. Choose the subject and the class, then save. Do this for every subject a class will study. A teacher cannot be assigned until the subject is linked to the class.
+13. Linking a subject to a class automatically creates a course for the current term. A class-subject can have one course per term. Open **Courses** to review them or add a course for another term.
 
-You can return to any of these lists later to edit a name or add another class.
+You can return to any of these lists later to edit a name or add another class. Assign teachers to the linked class-subject so they can see its course and publish lessons.
 
 ### How to invite Teachers, Students, and link Parents
 

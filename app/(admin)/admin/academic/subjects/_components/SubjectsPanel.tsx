@@ -43,6 +43,7 @@ export function SubjectsPanel({
   const [removing, setRemoving] = useState<SubjectRow | null>(null);
   const [linking, setLinking] = useState<ClassSubjectInput | null>(null);
   const [unlinking, setUnlinking] = useState<UnlinkTarget | null>(null);
+  const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [unlinkError, setUnlinkError] = useState<string | null>(null);
@@ -86,12 +87,13 @@ export function SubjectsPanel({
         <button
           type="button"
           className={secondaryButtonClass}
-          onClick={() =>
+          onClick={() => {
+            setLinkWarning(null);
             setLinking({
               class_id: "",
               subject_id: "",
-            })
-          }
+            });
+          }}
         >
           Link to class
         </button>
@@ -152,12 +154,13 @@ export function SubjectsPanel({
                       <button
                         type="button"
                         className={quietButtonClass}
-                        onClick={() =>
+                        onClick={() => {
+                          setLinkWarning(null);
                           setLinking({
                             class_id: "",
                             subject_id: row.id,
-                          })
-                        }
+                          });
+                        }}
                       >
                         Link
                       </button>
@@ -187,6 +190,12 @@ export function SubjectsPanel({
         </table>
       </div>
 
+      {linkWarning ? (
+        <p role="status" className="text-sm text-amber-800">
+          {linkWarning}
+        </p>
+      ) : null}
+
       {editing ? (
         <Modal title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>
           <SubjectForm
@@ -207,8 +216,9 @@ export function SubjectsPanel({
             classes={classes}
             subjects={subjects.map((row) => ({ id: row.id, name: row.name }))}
             defaultValues={linking.subject_id ? linking : { ...linking }}
-            onDone={() => {
+            onDone={(warning) => {
               setLinking(null);
+              setLinkWarning(warning ?? null);
               refresh();
             }}
           />

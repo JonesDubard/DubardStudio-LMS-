@@ -9,6 +9,7 @@ const items = [
   { label: "Terms", href: "/admin/academic/terms" },
   { label: "Classes", href: "/admin/academic/classes" },
   { label: "Subjects", href: "/admin/academic/subjects" },
+  { label: "Courses", href: "/admin/academic/courses" },
 ] as const;
 
 export function AcademicSubNav() {

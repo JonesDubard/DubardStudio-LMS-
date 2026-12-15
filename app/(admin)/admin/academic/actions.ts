@@ -19,6 +19,7 @@ import {
   type SubjectInput,
   type TermInput,
 } from "@/lib/academic/schema";
+import { ensureCourseForTerm } from "@/lib/academic/courses";
 import { friendlyDbError, knownDbError } from "@/lib/academic/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,6 +29,7 @@ const ACADEMIC_PATHS = [
   "/admin/academic/terms",
   "/admin/academic/classes",
   "/admin/academic/subjects",
+  "/admin/academic/courses",
 ] as const;
 
 const idSchema = z.string().uuid();
@@ -764,7 +766,7 @@ export async function deleteSubject(id: string): Promise<ActionResult> {
 
 export async function createClassSubject(
   input: ClassSubjectInput,
-): Promise<ActionResult> {
+): Promise<ActionResult & { warning?: string }> {
   const parsed = classSubjectSchema.safeParse(input);
   if (!parsed.success) return fail(firstZodMessage(parsed.error));
 
@@ -774,7 +776,7 @@ export async function createClassSubject(
 
   const { data: schoolClass, error: classError } = await supabase
     .from("classes")
-    .select("id")
+    .select("id, name")
     .eq("id", parsed.data.class_id)
     .maybeSingle();
   if (classError) return fail(classError.message);
@@ -782,7 +784,7 @@ export async function createClassSubject(
 
   const { data: subject, error: subjectError } = await supabase
     .from("subjects")
-    .select("id")
+    .select("id, name")
     .eq("id", parsed.data.subject_id)
     .maybeSingle();
   if (subjectError) return fail(subjectError.message);
@@ -793,32 +795,82 @@ export async function createClassSubject(
     .select("id")
     .eq("class_id", parsed.data.class_id)
     .eq("subject_id", parsed.data.subject_id)
-    .limit(1)
-    .returns<{ id: string }[]>();
+    .maybeSingle<{ id: string }>();
   if (existingError) return fail(existingError.message);
-  if (existing && existing.length > 0) {
-    return fail("This subject is already linked to that class.");
+
+  let classSubjectId = existing?.id;
+  if (!classSubjectId) {
+    const { data, error } = await supabase
+      .from("class_subjects")
+      .insert({
+        tenant_id: tenant.tenantId,
+        class_id: parsed.data.class_id,
+        subject_id: parsed.data.subject_id,
+      })
+      .select("id")
+      .returns<{ id: string }[]>();
+
+    const rejected = wroteRows(
+      data,
+      error,
+      "The class and subject were not linked.",
+      "The class and subject were not linked.",
+    );
+    if (rejected) return rejected;
+    classSubjectId = data?.[0]?.id;
+    if (!classSubjectId) {
+      return fail("The class and subject were not linked.");
+    }
   }
 
-  const { data, error } = await supabase
-    .from("class_subjects")
-    .insert({
-      tenant_id: tenant.tenantId,
-      class_id: parsed.data.class_id,
-      subject_id: parsed.data.subject_id,
-    })
-    .select("id")
-    .returns<{ id: string }[]>();
-
-  const rejected = wroteRows(
-    data,
-    error,
-    "The class and subject were not linked.",
-    "The class and subject were not linked.",
-  );
-  if (rejected) return rejected;
-
   revalidateAcademic();
+  revalidatePath("/teacher/home");
+
+  const { data: currentTerm, error: termError } = await supabase
+    .from("terms")
+    .select("id, name")
+    .eq("is_current", true)
+    .maybeSingle<{ id: string; name: string }>();
+
+  if (termError) {
+    return fail(
+      `The class and subject are linked, but the current term could not be checked: ${friendlyDbError(termError)}. Retry linking to create its course.`,
+    );
+  }
+
+  if (!currentTerm) {
+    const warning =
+      "No current term — a course was not created. Set a current term in Academic → Terms.";
+    console.warn("academic.class_subject.course_not_created", {
+      tenantId: tenant.tenantId,
+      classSubjectId,
+      reason: "no_current_term",
+    });
+    return { ok: true, warning };
+  }
+
+  try {
+    await ensureCourseForTerm(supabase, {
+      tenantId: tenant.tenantId,
+      classSubjectId,
+      termId: currentTerm.id,
+      className: schoolClass.name,
+      subjectName: subject.name,
+      termName: currentTerm.name,
+    });
+  } catch (courseError) {
+    const message =
+      courseError instanceof Error ? courseError.message : "unknown error";
+    console.error("academic.class_subject.course_create_failed", {
+      tenantId: tenant.tenantId,
+      classSubjectId,
+      error: message,
+    });
+    return fail(
+      `The class and subject are linked, but the default course was not created. Retry linking to try again. ${friendlyDbError({ message })}`,
+    );
+  }
+
   return { ok: true };
 }
 

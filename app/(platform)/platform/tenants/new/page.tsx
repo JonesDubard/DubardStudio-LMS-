@@ -23,6 +23,7 @@ export default function CreateTenantPage() {
     id: string;
     inviteSent: boolean;
     warning: string | null;
+    notice: string | null;
     email: string;
     subdomain: string;
   } | null>(null);
@@ -51,6 +52,7 @@ export default function CreateTenantPage() {
       id: result.id ?? "",
       inviteSent: result.inviteSent === true,
       warning: result.inviteWarning ?? null,
+      notice: result.notice ?? null,
       email: contactEmail.trim(),
       subdomain: subdomain.trim().toLowerCase(),
     });
@@ -79,6 +81,11 @@ export default function CreateTenantPage() {
                   "The school was created, but the invite email did not go out."}
               </p>
             )}
+            {created.notice ? (
+              <p role="alert" className={`${alertError} mb-6`}>
+                {created.notice}
+              </p>
+            ) : null}
 
             <div className="mb-6">
               <p className="text-xs font-semibold text-green-800 uppercase mb-1">School Login URL</p>
@@ -181,7 +188,7 @@ export default function CreateTenantPage() {
             <h2 className="font-semibold">What happens on creation?</h2>
             <ul className="mt-4 space-y-3 text-sm text-ink-secondary">
               <li>1. Creates the tenant record</li>
-              <li>2. Creates the current school year with its terms</li>
+              <li>2. Creates the current school year and terms, plus Class 1, General, and its course</li>
               <li>3. Emails an invitation to the School Admin (you can resend it if it fails)</li>
             </ul>
             {error ? (

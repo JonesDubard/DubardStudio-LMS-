@@ -110,7 +110,7 @@ The branding wizard is guided, skippable, and revisitable per PRD §2.3 requirem
 
 ### 2.2 Academic setup
 
-[Academic Setup] ──► [Academic Year] ──► [Terms] ──► [Classes] ──► [Subjects]
+[Academic Setup] ──► [Academic Year] ──► [Terms] ──► [Classes] ──► [Subjects] ──► [Courses]
 │
 ▼
 [Assign Teachers] ──► [Assign Students] ──► [Academic Structure Ready]

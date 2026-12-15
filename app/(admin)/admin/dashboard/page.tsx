@@ -8,8 +8,10 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CreateAnnouncementModal } from "@/components/admin/CreateAnnouncementModal";
+import { AdminOnboardingChecklist } from "@/components/admin/AdminOnboardingChecklist";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { ProfileSettingsLink } from "@/components/shared/ProfileSettingsLink";
+import { buildAdminOnboardingChecklist } from "@/lib/academic/onboarding-checklist";
 import { readShellBrand } from "@/lib/branding/shell";
 import {
   getAcademicYears,
@@ -72,6 +74,44 @@ export default async function AdminDashboardPage() {
   ]);
   const currentYear = years.find((year) => year.is_current) ?? null;
   const terms = currentYear ? await getTerms(supabase, currentYear.id) : [];
+  const currentTerm = terms.find((term) => term.is_current) ?? null;
+  const [courseCountResult, assignmentCountResult, enrollmentCountResult] =
+    await Promise.all([
+      currentTerm
+        ? supabase
+            .from("courses")
+            .select("id", { count: "exact", head: true })
+            .eq("term_id", currentTerm.id)
+        : Promise.resolve({ count: 0, error: null }),
+      supabase
+        .from("teacher_assignments")
+        .select("id", { count: "exact", head: true }),
+      currentYear
+        ? supabase
+            .from("enrollments")
+            .select("id", { count: "exact", head: true })
+            .eq("academic_year_id", currentYear.id)
+            .eq("status", "active")
+        : Promise.resolve({ count: 0, error: null }),
+    ]);
+  if (courseCountResult.error) {
+    throw new Error(`courses: ${courseCountResult.error.message}`);
+  }
+  if (assignmentCountResult.error) {
+    throw new Error(`teacher_assignments: ${assignmentCountResult.error.message}`);
+  }
+  if (enrollmentCountResult.error) {
+    throw new Error(`enrollments: ${enrollmentCountResult.error.message}`);
+  }
+  const onboarding = buildAdminOnboardingChecklist({
+    currentYearName: currentYear?.name ?? null,
+    currentTermName: currentTerm?.name ?? null,
+    classCount: classes.length,
+    subjectCount: subjects.length,
+    courseCount: courseCountResult.count ?? 0,
+    teacherAssignmentCount: assignmentCountResult.count ?? 0,
+    activeStudentCount: enrollmentCountResult.count ?? 0,
+  });
   const schoolName = brand.schoolName ?? "School";
 
   return (
@@ -123,6 +163,8 @@ export default async function AdminDashboardPage() {
             </div>
           )}
         </section>
+
+        <AdminOnboardingChecklist {...onboarding} />
 
         <section>
           <h2 className="text-lg font-semibold tracking-tight text-ink">School setup</h2>

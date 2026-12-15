@@ -27,6 +27,7 @@ import {
   getSignedInTeacherId,
   getTeacherCourses,
   getTeacherLessons,
+  teacherHasAnyAssignment,
 } from "@/lib/queries/lessons";
 import { NO_CLASSES_ASSIGNED_MESSAGE } from "@/lib/teacher/messages";
 import { createClient } from "@/lib/supabase/server";
@@ -203,10 +204,14 @@ export default async function TeacherHomePage() {
   const now = new Date();
   const supabase = await createClient();
   const teacherId = await getSignedInTeacherId(supabase);
-  const [teacherName, courses] = await Promise.all([
+  const [teacherName, courses, hasAnyAssignment] = await Promise.all([
     teacherFullName(supabase),
     getTeacherCourses(supabase),
+    teacherHasAnyAssignment(supabase, teacherId),
   ]);
+  const noCoursesMessage = hasAnyAssignment
+    ? "You are assigned to a class, but no course exists yet for that class and subject. Ask your School Admin to create a Course, or use Academic → Courses as an admin."
+    : NO_CLASSES_ASSIGNED_MESSAGE;
   const assignedClassNames = [
     ...new Set(courses.map((course) => course.class_name)),
   ];
@@ -305,7 +310,7 @@ export default async function TeacherHomePage() {
           />
 
           {courses.length === 0 ? (
-            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+            <EmptyState icon={Inbox} title={noCoursesMessage} />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {courses.map((course) => (
@@ -327,7 +332,7 @@ export default async function TeacherHomePage() {
             description="Published assessments with work still waiting for a grade."
           />
           {courses.length === 0 ? (
-            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+            <EmptyState icon={Inbox} title={noCoursesMessage} />
           ) : gradingQueue.length === 0 ? (
             <EmptyState icon={CheckCheck} title="No work is waiting to be graded." />
           ) : (
@@ -350,7 +355,7 @@ export default async function TeacherHomePage() {
             description="Published assignments, with overdue and approaching due dates highlighted."
           />
           {courses.length === 0 ? (
-            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+            <EmptyState icon={Inbox} title={noCoursesMessage} />
           ) : upcomingAssignments.length === 0 ? (
             <EmptyState icon={ClipboardList} title="No upcoming assignments." />
           ) : (
@@ -378,7 +383,7 @@ export default async function TeacherHomePage() {
           />
 
           {courses.length === 0 ? (
-            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+            <EmptyState icon={Inbox} title={noCoursesMessage} />
           ) : recentLessons.length === 0 ? (
             <EmptyState icon={Inbox} title="No lessons yet." />
           ) : (
@@ -440,7 +445,7 @@ export default async function TeacherHomePage() {
           />
 
           {courses.length === 0 ? (
-            <EmptyState icon={Inbox} title={NO_CLASSES_ASSIGNED_MESSAGE} />
+            <EmptyState icon={Inbox} title={noCoursesMessage} />
           ) : assessments.length === 0 ? (
             <EmptyState icon={ClipboardList} title="No assessments yet." />
           ) : (

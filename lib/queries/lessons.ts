@@ -78,6 +78,23 @@ export async function getSignedInTeacherId(
   return data.user.id;
 }
 
+export async function teacherHasAnyAssignment(
+  supabase: SupabaseClient,
+  teacherId: string,
+): Promise<boolean> {
+  const result = await supabase
+    .from("teacher_assignments")
+    .select("id")
+    .eq("teacher_id", teacherId)
+    .limit(1)
+    .maybeSingle<{ id: string }>();
+
+  if (result.error) {
+    throw new Error(`teacher_assignments: ${result.error.message}`);
+  }
+  return result.data !== null;
+}
+
 async function rowsById(
   supabase: SupabaseClient,
   table: "classes" | "subjects" | "terms",

@@ -122,6 +122,14 @@ export const classSubjectSchema = z.object({
 
 export type ClassSubjectInput = z.infer<typeof classSubjectSchema>;
 
+export const courseSchema = z.object({
+  classSubjectId: z.string().uuid("Choose a class and subject."),
+  termId: z.string().uuid("Choose a term."),
+  name: z.string().trim().max(200, "Course name must be 200 characters or fewer.").optional(),
+});
+
+export type CourseInput = z.infer<typeof courseSchema>;
+
 export function firstZodMessage(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Check the form and try again.";
 }
