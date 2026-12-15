@@ -32,7 +32,9 @@ describe("checkMaterialFile (US-046.1)", () => {
     for (const [name, type] of [["x.mp4", "video/mp4"], ["x.mov", "video/quicktime"], ["x.webm", "video/webm"]]) {
       expect(checkMaterialFile(file(name, type)), name).toBe(VIDEO_FILE_MESSAGE);
     }
-    expect(VIDEO_FILE_MESSAGE).toMatch(/YouTube, Vimeo or Google Drive/);
+    expect(VIDEO_FILE_MESSAGE).toMatch(
+      /Only YouTube, Vimeo, and Google Drive links are supported/,
+    );
   });
 
   it("refuses a video whose type the browser left empty, by its extension", () => {

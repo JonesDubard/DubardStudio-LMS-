@@ -145,7 +145,7 @@ describe("academic course actions", () => {
       createCourse({ classSubjectId, termId }),
     ).resolves.toEqual({
       ok: false,
-      error: "Only a school admin can create a course.",
+      error: "Only a school admin can manage courses.",
     });
   });
 });

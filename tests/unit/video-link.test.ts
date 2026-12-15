@@ -44,7 +44,9 @@ describe("checkVideoLink (US-046.4)", () => {
       "https://docs.google.com/document/d/1/edit",
       "https://www.vimeo.com.evil.org/1",
     ]) {
-      expect(bad(u)).toMatch(/YouTube, Vimeo or Google Drive/);
+      expect(bad(u)).toMatch(
+        /Only YouTube, Vimeo, and Google Drive links are supported/,
+      );
     }
   });
 
@@ -54,7 +56,9 @@ describe("checkVideoLink (US-046.4)", () => {
   });
 
   it("refuses a custom port", () => {
-    expect(bad("https://www.youtube.com:8443/watch?v=abc")).toMatch(/YouTube, Vimeo or Google Drive/);
+    expect(bad("https://www.youtube.com:8443/watch?v=abc")).toMatch(
+      /Only YouTube, Vimeo, and Google Drive links are supported/,
+    );
   });
 
   it("refuses empty, broken and spaced links", () => {
