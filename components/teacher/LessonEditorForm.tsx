@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import {
-  addLessonFile,
   addLessonLink,
   createLesson,
   deleteLessonMaterial,
@@ -187,6 +186,9 @@ function LessonMaterials({
           {uploadingFile ? "Uploading file..." : "Add file"}
         </button>
       </div>
+      <p className="text-xs text-ink-muted">
+        PDF, Word, PowerPoint, or image. Under 10 MB.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <input
           type="url"
@@ -301,9 +303,16 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
 
     setUploadingFile(true);
     try {
-      const result = await addLessonFile(props.lesson.id, selectedFile);
-      if (result.ok) setSelectedFile(null);
-      return result;
+      const { uploadFileViaSignedUrl } = await import(
+        "@/lib/uploads/browser-upload"
+      );
+      const result = await uploadFileViaSignedUrl(selectedFile, {
+        kind: "lesson-material",
+        lessonId: props.lesson.id,
+      });
+      if (!result.ok) return result;
+      setSelectedFile(null);
+      return { ok: true };
     } finally {
       setUploadingFile(false);
     }

@@ -63,6 +63,11 @@ const LOGO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const LOGO_LIMIT = 10 * 1024 * 1024;
 const PUBLIC_BRANDING_BUCKET = "public-branding";
 
+/**
+ * DEPRECATED: use requestUploadUrl + completeUpload signed flow
+ * (lib/uploads/browser-upload.ts). Kept for reference until verified.
+ * Do not call from client — file bytes must not go through Vercel.
+ */
 export async function uploadSchoolLogo(
   kind: "logo" | "header",
   file: File,
