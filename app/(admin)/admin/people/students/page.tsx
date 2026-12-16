@@ -86,7 +86,7 @@ export default async function AdminStudentsPage() {
         <section className="rounded-lg border border-line bg-surface p-5 shadow-card">
           <h2 className="text-lg font-semibold">Add a student</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            With an email we save an invite. Without an email we create a Login ID and claim code.
+            With an email we send an invite. Without an email we create a Login ID and claim code.
           </p>
           <div className="mt-4">
             <CreatePersonForm role="student" />

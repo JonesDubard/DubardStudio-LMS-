@@ -61,7 +61,7 @@ export function ReportCardPrintView({
             {report.totalScore} / {report.totalMaxScore} points
           </p>
         ) : (
-          <p className="mt-1 text-xs text-ink-secondary">No scored assessments yet.</p>
+          <p className="mt-1 text-xs text-ink-secondary">No released grades yet.</p>
         )}
       </section>
 
@@ -79,7 +79,7 @@ export function ReportCardPrintView({
         <h4 className="text-sm font-bold text-product-navy">Subjects</h4>
         {report.subjects.length === 0 ? (
           <p className="text-sm text-ink-secondary">
-            No subject averages recorded for this term.
+            No released grades yet.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200">

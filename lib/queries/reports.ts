@@ -215,6 +215,7 @@ export async function getStudentReportData(
     .select("id, assessment_id, score")
     .eq("student_id", studentId)
     .not("score", "is", null)
+    .not("released_at", "is", null)
     .returns<{ id: string; assessment_id: string; score: number | string | null }[]>();
   const grades = unwrap("grades", gradeResult);
 

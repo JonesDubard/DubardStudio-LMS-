@@ -14,6 +14,7 @@ import {
   type Caller,
 } from "@/lib/invitations/teacherInvite";
 import { parentInviteError, PARENT_INVITE_NOT_SENT } from "@/lib/invitations/parentInvite";
+import { studentInviteError, STUDENT_INVITE_NOT_SENT } from "@/lib/invitations/studentInvite";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,6 +45,7 @@ async function currentCaller(): Promise<Caller | null> {
 const byRole = {
   teacher: { error: teacherInviteError, notSent: TEACHER_INVITE_NOT_SENT, page: "/admin/people/teachers" },
   parent: { error: parentInviteError, notSent: PARENT_INVITE_NOT_SENT, page: "/admin/people/parents" },
+  student: { error: studentInviteError, notSent: STUDENT_INVITE_NOT_SENT, page: "/admin/people/students" },
 } as const;
 
 type EmailInviteRole = keyof typeof byRole;
@@ -103,6 +105,10 @@ export async function inviteParent(email: string): Promise<InviteTeacherResult> 
 
 export async function resendParentInvite(invitationId: string): Promise<InviteTeacherResult> {
   return resendByRole(invitationId, "parent");
+}
+
+export async function resendStudentInvite(invitationId: string): Promise<InviteTeacherResult> {
+  return resendByRole(invitationId, "student");
 }
 
 export async function invitePerson(
