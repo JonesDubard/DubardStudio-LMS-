@@ -209,6 +209,7 @@ export async function createTenant(input: {
       contact_name: parsed.data.contactName,
     },
     { db: session.admin },
+    session.userId,
   );
 
   revalidatePath("/platform/tenants");
@@ -299,10 +300,16 @@ export async function resendFirstAdminInvite(
       .returns<{ email: string }[]>();
     const inviteEmail = openInvite.data?.[0]?.email ?? "";
 
-    const result = await resendSchoolAdminInvite(tenantId, {
-      db: session.admin,
-      read: session.admin,
-    });
+    const result = await resendSchoolAdminInvite(
+      tenantId,
+      {
+        db: session.admin,
+        read: session.admin,
+        audit: session.admin,
+      },
+      undefined,
+      session.userId,
+    );
     if (!result.ok) {
       reportInviteEmailFailure({
         event: "school_admin_invite_resend_refused",
@@ -396,8 +403,9 @@ export async function resendSchoolAdminInviteById(
 
   const result = await resendSchoolAdminInvite(
     tenantId,
-    { db: session.admin, read: session.admin },
+    { db: session.admin, read: session.admin, audit: session.admin },
     invitationId,
+    session.userId,
   );
   if (!result.ok) return fail(inviteError(result.code));
   if (!result.sent) return fail("The email did not go out. Try again in a moment.");

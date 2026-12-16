@@ -4,7 +4,12 @@ import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { openLessonMaterial } from "@/lib/queries/assessments";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { offlineDb, type SavedOfflineFile } from "@/lib/offline/db";
+import {
+  ensureOfflineDb,
+  OFFLINE_CACHE_RESET_MESSAGE,
+  peekOfflineCacheResetNotice,
+  type SavedOfflineFile,
+} from "@/lib/offline/db";
 import {
   rememberOfflineIdentity,
   type OfflineAllowedRole,
@@ -50,8 +55,14 @@ export function SaveOfflineButton({
   useEffect(() => {
     let active = true;
 
-    offlineDb.saved_lessons
-      .get([tenantId, userId, lesson.id])
+    void ensureOfflineDb()
+      .then(({ db, reset }) => {
+        if (!active) return null;
+        if (reset || peekOfflineCacheResetNotice()) {
+          setPdfWarning(OFFLINE_CACHE_RESET_MESSAGE);
+        }
+        return db.saved_lessons.get([tenantId, userId, lesson.id]);
+      })
       .then((savedLesson) => {
         if (active && savedLesson) {
           setStatus("saved");
@@ -66,8 +77,8 @@ export function SaveOfflineButton({
       .catch((cause: unknown) => {
         if (active) {
           setError(
-            cause instanceof Error
-              ? cause.message
+            cause instanceof Error && cause.name === "UpgradeError"
+              ? OFFLINE_CACHE_RESET_MESSAGE
               : "Could not check offline storage.",
           );
         }
@@ -117,7 +128,10 @@ export function SaveOfflineButton({
         (material) => material.downloadable,
       );
       const description = lesson.description ?? "";
-      await offlineDb.saved_lessons.put({
+      const { db, reset } = await ensureOfflineDb();
+      const cacheReset = reset || peekOfflineCacheResetNotice();
+      if (cacheReset) setPdfWarning(OFFLINE_CACHE_RESET_MESSAGE);
+      await db.saved_lessons.put({
         id: lesson.id,
         tenantId: currentTenantId,
         userId: currentUserId,
@@ -187,7 +201,7 @@ export function SaveOfflineButton({
 
       const failedFileCount = fileMaterials.length - cachedFiles.length;
       try {
-        await offlineDb.saved_lessons.update(
+        await db.saved_lessons.update(
           [currentTenantId, currentUserId, lesson.id],
           {
             pdfUrls: cachedFiles
@@ -223,9 +237,13 @@ export function SaveOfflineButton({
       } else {
         setStatus("ready");
         setError(
-          cause instanceof Error
-            ? cause.message
-            : "The lesson could not be saved offline.",
+          cause instanceof Error &&
+            (cause.name === "UpgradeError" ||
+              cause.message.toLowerCase().includes("changing primary key"))
+            ? OFFLINE_CACHE_RESET_MESSAGE
+            : cause instanceof Error
+              ? cause.message
+              : "The lesson could not be saved offline.",
         );
       }
     }

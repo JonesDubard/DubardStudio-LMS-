@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Card } from "@/components/shared/Card";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { offlineDb, type SavedLesson, type SavedOfflineFile } from "@/lib/offline/db";
+import {
+  ensureOfflineDb,
+  OFFLINE_CACHE_RESET_MESSAGE,
+  peekOfflineCacheResetNotice,
+  type SavedLesson,
+  type SavedOfflineFile,
+} from "@/lib/offline/db";
 import {
   readOfflineIdentity,
   rememberOfflineIdentity,
@@ -26,6 +32,7 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
   useEffect(() => {
     let active = true;
     let requestId = 0;
+    let sessionResolved = false;
     const supabase = createClient();
 
     async function readForSession(session: Session | null) {
@@ -39,20 +46,24 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
         const claims = session
           ? readAccessTokenClaims(session.access_token)
           : null;
-        const remembered = readOfflineIdentity(allowedRole);
-        const tenantId = claims?.tenantId ?? remembered?.tenantId ?? null;
+        const remembered = session ? null : readOfflineIdentity(allowedRole);
+        const tenantId = session
+          ? (claims?.tenantId ?? null)
+          : (remembered?.tenantId ?? null);
         const userId = session?.user.id ?? remembered?.userId ?? null;
-        const roleOk = claims
-          ? claims.app_roles.includes(allowedRole)
+        const roleOk = session
+          ? Boolean(claims?.app_roles.includes(allowedRole))
           : Boolean(remembered);
 
         if (!tenantId || !userId || !roleOk) {
           if (active && currentRequestId === requestId) {
-            setError(
-              session
-                ? `Sign in with a ${allowedRole} account to view offline lessons.`
-                : "Save a lesson while signed in, then open Offline to read it on this device.",
-            );
+            if (session) {
+              setError(
+                `Sign in with a ${allowedRole} account to view offline lessons.`,
+              );
+            } else {
+              setLessons([]);
+            }
           }
           return;
         }
@@ -65,8 +76,9 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
           });
         }
 
+        const { db, reset } = await ensureOfflineDb();
         const savedLessons = await Promise.race([
-          offlineDb.saved_lessons
+          db.saved_lessons
             .where("[tenantId+userId]")
             .equals([tenantId, userId])
             .toArray(),
@@ -78,13 +90,20 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
         ]);
         if (active && currentRequestId === requestId) {
           setLessons(savedLessons.sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
+          if (reset || peekOfflineCacheResetNotice()) {
+            setError(OFFLINE_CACHE_RESET_MESSAGE);
+          }
         }
       } catch (cause) {
         if (active && currentRequestId === requestId) {
           setError(
-            cause instanceof Error
-              ? cause.message
-              : "Saved lessons could not be read from this device.",
+            cause instanceof Error &&
+              (cause.name === "UpgradeError" ||
+                cause.message.toLowerCase().includes("changing primary key"))
+              ? OFFLINE_CACHE_RESET_MESSAGE
+              : cause instanceof Error
+                ? cause.message
+                : "Saved lessons could not be read from this device.",
           );
         }
       } finally {
@@ -92,21 +111,20 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
       }
     }
 
-    // Device storage does not need a live session. Read remembered identity first
-    // so a slow or hung auth lookup cannot leave Offline stuck on Loading.
-    void readForSession(null);
-
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       void readForSession(session);
     });
 
+    // Last-known identity is only a fallback after we know there is no session.
+    // A signed-in user must never briefly see another account's cached lessons.
     const sessionTimeout = window.setTimeout(() => {
-      if (active) void readForSession(null);
+      if (active && !sessionResolved) void readForSession(null);
     }, 2500);
 
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      sessionResolved = true;
       window.clearTimeout(sessionTimeout);
       if (!active) return;
       if (sessionError) {
@@ -137,7 +155,7 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
       ) : null}
       {!loading && !error && lessons.length === 0 ? (
         <Card className="p-5">
-          <h2 className="font-semibold text-ink">No saved lessons yet</h2>
+          <h2 className="font-semibold text-ink">No saved lessons on this device.</h2>
           <p className="mt-1 text-sm leading-6 text-ink-secondary">
             Save a lesson while online and it will be available here on this device.
           </p>
