@@ -1,5 +1,11 @@
 import Dexie, { type Table } from "dexie";
 
+export type SavedOfflineFile = {
+  url: string;
+  name: string;
+  kind: string;
+};
+
 export type SavedLesson = {
   id: string;
   tenantId: string;
@@ -8,6 +14,7 @@ export type SavedLesson = {
   description: string | null;
   htmlContent: string;
   pdfUrls: string[];
+  files?: SavedOfflineFile[];
   savedAt: string;
 };
 
@@ -60,6 +67,26 @@ class TerraLearnOfflineDatabase extends Dexie {
             }
             delete lesson.studentId;
             lesson.pdfUrls = lesson.pdfUrls ?? [];
+          });
+      });
+    this.version(4)
+      .stores({
+        saved_lessons:
+          "&[tenantId+userId+id], tenantId, userId, [tenantId+userId], savedAt, [tenantId+userId+savedAt]",
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table("saved_lessons")
+          .toCollection()
+          .modify((lesson: SavedLesson) => {
+            lesson.pdfUrls = lesson.pdfUrls ?? [];
+            lesson.files =
+              lesson.files ??
+              lesson.pdfUrls.map((url, index) => ({
+                url,
+                name: `PDF ${index + 1}`,
+                kind: "pdf",
+              }));
           });
       });
   }

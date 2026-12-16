@@ -71,5 +71,7 @@ export async function saveAttendance(
   }
 
   revalidatePath("/teacher/attendance");
+  revalidatePath("/admin/attendance");
+  revalidatePath("/admin/dashboard");
   return { ok: true };
 }

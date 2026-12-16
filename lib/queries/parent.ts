@@ -4,6 +4,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getChildTermAttendance } from "@/lib/queries/attendance";
+import {
+  listChildLessonActivity,
+  type LessonActivityItem,
+} from "@/lib/lessons/views";
 
 type QueryError = { message: string };
 
@@ -50,6 +54,7 @@ export type ParentView = {
   overdue: ParentAssignment[];
   grades: ParentGrade[];
   attendance: ParentAttendanceSummary | null;
+  lessonActivity: LessonActivityItem[];
 };
 
 type EnrollmentRow = {
@@ -525,14 +530,17 @@ export async function getParentView(
       overdue: [],
       grades: [],
       attendance: null,
+      lessonActivity: [],
     };
   }
 
-  const [{ upcoming, overdue }, grades, attendance] = await Promise.all([
-    assignmentsFor(supabase, selected.id, now),
-    gradesFor(supabase, selected.id),
-    getChildTermAttendance(supabase, selected.id),
-  ]);
+  const [{ upcoming, overdue }, grades, attendance, lessonActivity] =
+    await Promise.all([
+      assignmentsFor(supabase, selected.id, now),
+      gradesFor(supabase, selected.id),
+      getChildTermAttendance(supabase, selected.id),
+      listChildLessonActivity(supabase, selected.id),
+    ]);
 
   return {
     greeting,
@@ -542,5 +550,6 @@ export async function getParentView(
     overdue,
     grades,
     attendance,
+    lessonActivity,
   };
 }

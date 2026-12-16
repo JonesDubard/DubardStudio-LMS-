@@ -82,7 +82,7 @@ export function ReportCardPrintView({
             No released grades yet.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 print:overflow-visible">
             <table className="w-full border-collapse text-sm">
               <thead className="bg-slate-50 text-left">
                 <tr>

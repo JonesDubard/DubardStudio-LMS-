@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Card } from "@/components/shared/Card";
-import type { OfflineAllowedRole } from "@/components/student/SaveOfflineButton";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { offlineDb, type SavedLesson } from "@/lib/offline/db";
+import { offlineDb, type SavedLesson, type SavedOfflineFile } from "@/lib/offline/db";
+import {
+  readOfflineIdentity,
+  rememberOfflineIdentity,
+  type OfflineAllowedRole,
+} from "@/lib/offline/identity";
 import { createClient } from "@/lib/supabase/client";
 import { buttonSecondary } from "@/lib/ui/styles";
 
@@ -31,29 +35,47 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
       setError(null);
       setLoading(true);
 
-      if (!session) {
-        if (active && currentRequestId === requestId) setLoading(false);
-        return;
-      }
-
-      const claims = readAccessTokenClaims(session.access_token);
-      const tenantId = claims.tenantId;
-      const userId = session.user.id;
-      if (!tenantId || !claims.app_roles.includes(allowedRole)) {
-        if (active && currentRequestId === requestId) {
-          setError(
-            `Sign in with a ${allowedRole} account to view offline lessons.`,
-          );
-          setLoading(false);
-        }
-        return;
-      }
-
       try {
-        const savedLessons = await offlineDb.saved_lessons
-          .where("[tenantId+userId]")
-          .equals([tenantId, userId])
-          .toArray();
+        const claims = session
+          ? readAccessTokenClaims(session.access_token)
+          : null;
+        const remembered = readOfflineIdentity(allowedRole);
+        const tenantId = claims?.tenantId ?? remembered?.tenantId ?? null;
+        const userId = session?.user.id ?? remembered?.userId ?? null;
+        const roleOk = claims
+          ? claims.app_roles.includes(allowedRole)
+          : Boolean(remembered);
+
+        if (!tenantId || !userId || !roleOk) {
+          if (active && currentRequestId === requestId) {
+            setError(
+              session
+                ? `Sign in with a ${allowedRole} account to view offline lessons.`
+                : "Save a lesson while signed in, then open Offline to read it on this device.",
+            );
+          }
+          return;
+        }
+
+        if (session && claims?.tenantId && claims.app_roles.includes(allowedRole)) {
+          rememberOfflineIdentity({
+            tenantId: claims.tenantId,
+            userId: session.user.id,
+            role: allowedRole,
+          });
+        }
+
+        const savedLessons = await Promise.race([
+          offlineDb.saved_lessons
+            .where("[tenantId+userId]")
+            .equals([tenantId, userId])
+            .toArray(),
+          new Promise<never>((_, reject) => {
+            window.setTimeout(() => {
+              reject(new Error("Saved lessons could not be read from this device."));
+            }, 4000);
+          }),
+        ]);
         if (active && currentRequestId === requestId) {
           setLessons(savedLessons.sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
         }
@@ -70,17 +92,25 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
       }
     }
 
+    // Device storage does not need a live session. Read remembered identity first
+    // so a slow or hung auth lookup cannot leave Offline stuck on Loading.
+    void readForSession(null);
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       void readForSession(session);
     });
 
+    const sessionTimeout = window.setTimeout(() => {
+      if (active) void readForSession(null);
+    }, 2500);
+
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      window.clearTimeout(sessionTimeout);
       if (!active) return;
       if (sessionError) {
-        setError(sessionError.message);
-        setLoading(false);
+        void readForSession(null);
         return;
       }
       void readForSession(data.session);
@@ -88,6 +118,7 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
 
     return () => {
       active = false;
+      window.clearTimeout(sessionTimeout);
       subscription.unsubscribe();
     };
   }, [allowedRole]);
@@ -114,9 +145,15 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
       ) : null}
       {lessons.map((lesson) => {
         const expanded = expandedLessonId === lesson.id;
-        const cachedPdfs = lesson.pdfUrls.filter((url) =>
-          url.startsWith("/__offline-pdf/"),
-        );
+        const cachedFiles: SavedOfflineFile[] = (
+          lesson.files?.length
+            ? lesson.files
+            : lesson.pdfUrls.map((url, index) => ({
+                url,
+                name: `PDF ${index + 1}`,
+                kind: "pdf",
+              }))
+        ).filter((file) => file.url.startsWith("/__offline-pdf/"));
         return (
           <Card key={`${lesson.tenantId}:${lesson.userId}:${lesson.id}`} className="p-5">
             <p className="text-xs font-medium text-ink-muted">
@@ -145,19 +182,19 @@ export function OfflineLibrary({ allowedRole }: OfflineLibraryProps) {
                 <p className="whitespace-pre-wrap text-sm leading-7 text-ink">
                   {lesson.htmlContent || "No text content was saved for this lesson."}
                 </p>
-                {cachedPdfs.length > 0 ? (
+                {cachedFiles.length > 0 ? (
                   <div className="mt-4">
-                    <h3 className="text-sm font-semibold text-ink">PDF files</h3>
+                    <h3 className="text-sm font-semibold text-ink">Saved files</h3>
                     <ul className="mt-2 space-y-2">
-                      {cachedPdfs.map((url, index) => (
-                        <li key={url}>
+                      {cachedFiles.map((file) => (
+                        <li key={file.url}>
                           <a
-                            href={url}
+                            href={file.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sm font-medium text-brand-primary underline underline-offset-2"
                           >
-                            Open saved PDF {index + 1}
+                            Open {file.name}
                           </a>
                         </li>
                       ))}

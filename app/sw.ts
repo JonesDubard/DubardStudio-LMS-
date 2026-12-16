@@ -53,6 +53,7 @@ const serwist = new Serwist({
         url.pathname !== "/offline" &&
         !url.pathname.startsWith("/api/") &&
         !url.pathname.startsWith("/__offline-pdf/") &&
+        !url.pathname.startsWith("/__offline-file/") &&
         matchesPrefix(url.pathname, [
           "/feed",
           "/classes",
@@ -70,6 +71,7 @@ const serwist = new Serwist({
         url.pathname !== "/parent/offline" &&
         !url.pathname.startsWith("/api/") &&
         !url.pathname.startsWith("/__offline-pdf/") &&
+        !url.pathname.startsWith("/__offline-file/") &&
         matchesPrefix(url.pathname, [
           "/parent/home",
           "/parent/assignments",
@@ -81,7 +83,9 @@ const serwist = new Serwist({
     },
     {
       matcher: ({ sameOrigin, url }) =>
-        sameOrigin && url.pathname.startsWith("/__offline-pdf/"),
+        sameOrigin &&
+        (url.pathname.startsWith("/__offline-pdf/") ||
+          url.pathname.startsWith("/__offline-file/")),
       handler: new CacheFirst({
         cacheName: "pdf-cache",
         plugins: [new RangeRequestsPlugin()],

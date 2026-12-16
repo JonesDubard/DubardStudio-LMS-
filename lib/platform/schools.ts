@@ -29,7 +29,7 @@ export function subscriptionLabel(value: string): SubscriptionStatus {
   return STATUS_LABEL[value] ?? "Trial";
 }
 
-export async function assertPlatformAdmin(): Promise<void> {
+export async function assertPlatformAdmin(): Promise<{ userId: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) notFound();
@@ -42,6 +42,7 @@ export async function assertPlatformAdmin(): Promise<void> {
     .eq("is_active", true)
     .maybeSingle<{ id: string }>();
   if (row.error || !row.data) notFound();
+  return { userId: data.user.id };
 }
 
 export async function listSchools(): Promise<SchoolRow[]> {

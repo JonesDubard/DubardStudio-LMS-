@@ -8,6 +8,7 @@ import { resolveLoginIdentifier } from "@/app/(auth)/login/resolve-actions";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { homePathFromAccessToken } from "@/lib/auth/home-path";
 import { loginErrorMessage } from "@/lib/auth/login-errors";
+import { sessionIsActivated } from "@/lib/auth/session-ready";
 import { createClient } from "@/lib/supabase/client";
 
 export function LoginForm({ schoolName }: { schoolName: string | null }) {
@@ -44,7 +45,7 @@ export function LoginForm({ schoolName }: { schoolName: string | null }) {
     const token = data.session?.access_token;
     if (token) {
       const claims = readAccessTokenClaims(token);
-      if (!claims.tenantId || claims.app_roles.length === 0) {
+      if (!sessionIsActivated(claims)) {
         router.push("/pending");
         router.refresh();
         return;

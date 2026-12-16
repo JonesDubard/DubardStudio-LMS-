@@ -162,6 +162,10 @@ SELECT rls_test.put('enrollments', jsonb_build_object('tenant_id', rls_test.id('
 SELECT rls_test.put('parent_children', jsonb_build_object('tenant_id', rls_test.id('a'), 'parent_id', rls_test.id('a_parent'), 'student_id', rls_test.id('a_student')));
 SELECT rls_test.name_it('L', rls_test.put('lessons', jsonb_build_object('tenant_id', rls_test.id('a'), 'course_id', rls_test.id('Co'), 'title', 'A lesson',
          'status', 'published', 'published_at', now(), 'created_by', rls_test.id('a_teacher'))));
+SELECT rls_test.act('a_student', 'a', '["student"]');
+INSERT INTO public.lesson_views (tenant_id, student_id, lesson_id)
+VALUES (rls_test.id('a'), rls_test.id('a_student'), rls_test.id('L'));
+SELECT rls_test.owner();
 SELECT rls_test.name_it('F', rls_test.put('files', jsonb_build_object('tenant_id', rls_test.id('a'), 'storage_path', rls_test.id('a')::text || '/lessons/a.pdf',
          'original_name', 'a.pdf', 'mime_type', 'application/pdf', 'size_bytes', 10, 'scan_status', 'clean', 'uploaded_by', rls_test.id('a_teacher'))));
 SELECT rls_test.name_it('F2', rls_test.put('files', jsonb_build_object('tenant_id', rls_test.id('a'), 'storage_path', rls_test.id('a')::text || '/assessments/a.pdf',
