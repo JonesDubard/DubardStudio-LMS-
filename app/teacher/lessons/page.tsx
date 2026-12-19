@@ -54,6 +54,28 @@ function optionsFor(
     .sort((left, right) => left.label.localeCompare(right.label));
 }
 
+/** Terms (other than the lesson's own) where the teacher has a course for the same class and subject. */
+function copyTermsFor(
+  courses: TeacherCourse[],
+  courseId: string,
+): { id: string; label: string }[] {
+  const own = courses.find((course) => course.id === courseId);
+  if (!own) return [];
+  const terms = new Map<string, string>();
+  for (const course of courses) {
+    if (
+      course.class_id === own.class_id &&
+      course.subject_id === own.subject_id &&
+      course.term_id !== own.term_id
+    ) {
+      terms.set(course.term_id, course.term_name);
+    }
+  }
+  return [...terms.entries()]
+    .map(([id, label]) => ({ id, label }))
+    .sort((left, right) => left.label.localeCompare(right.label));
+}
+
 function courseName(name: string | null): string {
   const trimmed = name?.trim();
   return trimmed ? trimmed : "—";
@@ -254,6 +276,7 @@ export default async function TeacherLessonsPage({
                       key="actions"
                       lessonId={lesson.id}
                       lessonTitle={lesson.title}
+                      copyTerms={copyTermsFor(courses, lesson.course_id)}
                     />,
                   ],
                 }))}
