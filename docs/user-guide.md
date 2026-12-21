@@ -1,8 +1,20 @@
 # TerraLearn User Guide
 
+## Introduction
+
 TerraLearn is your school’s own learning space. Teachers publish lessons and mark work. Students open those lessons and hand in assignments. Parents check homework, grades, and attendance for their own children. School administrators set up the year, the classes, and the people.
 
 Every screen uses your school’s name, logo, and colours. The same steps work on a phone and on a computer. Phones are the main way students and parents will use it.
+
+### What TerraLearn is not
+
+TerraLearn does not replace your School Management System. Fees, enrollment, and payment collection stay there. TerraLearn has no live video classes, no automatically marked online quizzes or timed online exams, and no gradebook charts or data dashboards. Quizzes, tests, and exams are marked on paper, and the teacher types in the scores.
+
+### What the school gets
+
+Your own TerraLearn web address with your school's logo and colours. Accounts for administrators, teachers, students, and parents. Lessons with files and video links. Assignments that students hand in online. Marks for paper work. Daily class attendance. Announcements. Term report cards.
+
+### Using this guide
 
 This guide is for the people who will train the rest of the school. Start with Part 1 if you are setting the school up. Teachers, students, and parents can go straight to their own part.
 
@@ -17,13 +29,17 @@ A good order for the first training day:
 
 ---
 
-## Part 1: School Administrator Onboarding (TOT)
+## Part 1: School Administrator
 
 You are the person who prepares the school before anyone else starts teaching. After you sign in, the left-hand menu shows **Dashboard**, **Setup**, **People**, **Academic**, **Content**, **Reports**, **Attendance**, and **Settings**. On a phone, open that menu from the side.
 
 Your own name and login live under **Settings**. The school’s look lives under **Setup**. **Content** is a read-only list of the school’s lessons and assessments.
 
 A new School Admin is added by the platform team. When the school is opened, the first admin receives an invite email. Later admins are also invited from the platform tools, with **Invite School Admin**. The school’s own **Admins** page lists the current admins and pending invites. It does not have an invite form. If you need another School Admin, contact support.
+
+### Your Dashboard
+
+**Dashboard** shows an **Onboarding checklist** with your next setup step (**Continue setup: …**), **Attendance today** (how many classes are marked and how many are still pending), **Notices**, and **School setup** links. Select **Open attendance** to see the full attendance page.
 
 ### How to set up the school profile and branding
 
@@ -35,7 +51,7 @@ The school name is already in place when your TerraLearn address is opened. You 
 4. Under **Header Logo**, add a wide picture if you want one. The same file types and size limit apply. This picture is shown in the sidebar.
 5. Set **Primary Color** and **Secondary Color**. A preview beside the form shows how a student page will look. Change the colours until that preview feels like your school.
 6. Select **Save Branding**. Logos upload when you save. Wait until the button is ready again before you leave the page.
-7. If you want to start over, select **Reset to defaults**, then set the colours again and save.
+7. If you want to start over, select **Reset to defaults**, then set the colours again and save. Reset changes the colours only. Your uploaded logos stay.
 
 Open the school on a phone after you save. Check that the logo is readable and the buttons are easy to see in daylight.
 
@@ -92,7 +108,7 @@ The person with a claim slip:
 
 If a Login ID person forgets the password, or the claim code expires, open **People**, find the person, and select **Reset password**. A new slip appears. The old password stops working. Print the new slip and hand it over.
 
-If an email invite is still pending, use **Resend** under **Pending invitations**. **Resend** is available for teachers, students, and parents.
+If an email invite is still pending, use **Resend** under **Pending invitations**. **Resend** is for email invites to teachers, students, and parents. A Login ID account has no email. If its claim code is lost or expired, use **Reset password** to print a new slip.
 
 #### Teachers and students, as a group
 
@@ -150,7 +166,7 @@ After this, ask the teacher to sign in. Their Home page should list the class yo
 4. Choose the **Audience**: **All School**, **Teachers**, **Students**, or **Parents**.
 5. Select **Publish announcement**.
 
-The notice appears under **Notices** on the Dashboard. Use **Edit** or **Delete** on a notice you need to change. Students, parents, and teachers see notices that match their audience.
+The notice appears under **Notices** on the Dashboard. Use **Edit** or **Delete** on a notice you need to change. Students, parents, and teachers see notices that match their audience. TerraLearn does not send a text message or email when you publish a notice. People see it the next time they open TerraLearn.
 
 ### How to review attendance
 
@@ -181,7 +197,7 @@ Open **Settings** to change your **Display name**, **Phone**, profile photo, or 
 
 ---
 
-## Part 2: Teacher Quick-Start
+## Part 2: Teacher
 
 Your menu is **Home**, **Announcements**, **Classes**, **Lessons**, **My Library**, **Assignments**, **Grading**, **Attendance**, **Reports**, and **Settings**. On a phone, the bottom bar shows **Home**, **Lessons**, **Assignments**, and **Grading**. Open the rest from the menu.
 
@@ -194,7 +210,7 @@ If Home says you have no classes, ask a school administrator to assign you. You 
 1. Open the school’s TerraLearn address on your phone or computer.
 2. Enter your **Email or Login ID** and password, then select **Sign in**. If the button looks faded, wait a moment for the page to finish loading.
 3. You land on **Teacher Home**. Your name is at the top. Your classes are listed underneath.
-4. Open **Classes** in the menu to see the students, subjects, and courses for each class you teach.
+4. Open **Classes** in the menu. Each class shows how many subjects, courses, and students it has.
 
 If you signed in with an email, and you forget the password, use **Forgot password** on the sign-in page. If you sign in with a Login ID, ask your school administrator to **Reset password**. They will give you a new claim slip.
 
@@ -217,7 +233,7 @@ You can keep editing a published lesson. **Save** keeps your edits. **Publish Le
 
 To reuse a lesson in another class, open the lesson and select **Duplicate**. Choose the other course and select **Create draft**. The copy starts as a draft, so you can change it before you publish. Tick **Save to my Reusable Library** if you want the lesson to appear later under **My Library**.
 
-To remove a lesson, use **Delete lesson** on **My Lessons**.
+To remove a lesson, use **Delete lesson** on **My Lessons**. A lesson that has an assignment or quiz attached cannot be deleted. Assessments can be edited but not deleted, so check a lesson carefully before you add an assessment to it.
 
 ### How to create an Assignment or a Quiz
 
@@ -285,7 +301,7 @@ Attendance is kept per class and per date. Mark the class again if you need to c
 
 1. Open **Reports**. The page title is **Report cards**.
 2. Choose a **Class** and a **Term**.
-3. Select **View Report** for a student in your class.
+3. Select **View Report** for a student in your class. The **Term** list shows the terms of the current academic year.
 4. The print view shows the school logo and colours, the term aggregate, attendance, and each subject with a percentage and letter grade.
 5. Select **Print / Save as PDF**.
 
@@ -299,7 +315,7 @@ Open **Settings** to change your display name, phone, photo, or password. An ema
 
 ---
 
-## Part 3: Student Guide
+## Part 3: Student
 
 You need your school’s web address, your Email or Login ID, and your password. A teacher or the school office will give these to you.
 
@@ -367,12 +383,14 @@ If no grades have been released for the term, the card says “No released grade
 
 Your report card is for viewing only. There is no print or download button. The card says “For a printed copy, contact your school administrator.”
 
-### How to save a lesson and use Offline
+### Offline mode: how to save a lesson and use Offline
 
 1. Open a published lesson while you still have a connection.
 2. Tap **Save Offline**. Wait until the button reads **Saved Offline**.
 3. Later, tap **Offline**. The page title is **Offline Library**.
-4. Open a saved lesson from that list.
+4. Open a saved lesson from that list. Tap **Read Offline** to show it and **Close Lesson** to fold it away.
+
+If you have not saved anything on this phone yet, the page says “No saved lessons on this device.”
 
 Saved lessons stay on this device only. Sign-in, handing in work, and pages you have not saved still need a connection. If the connection drops while you are viewing a saved lesson, you may see “You are offline. Viewing saved lessons.”
 
@@ -395,7 +413,7 @@ Open **Settings** to change your display name, phone, photo, or password. An ema
 
 ---
 
-## Part 4: Parent Guide
+## Part 4: Parent
 
 You can see homework, grades, and attendance for the children the school has linked to you. You cannot change lessons, submit work, or see other families.
 
@@ -437,6 +455,8 @@ A quiet list is normal. “No upcoming assignments.” means nothing is due righ
 
 You will not see a grade the teacher has not released. Paper quizzes appear only after the teacher releases them.
 
+**Assignments** lists **Upcoming** and **Overdue** work for the child you picked. The list is for reading only. Your child opens and hands in the work on their own account.
+
 **Library** lists the child’s published lessons, plus sample study guides until the school library is connected. Open a lesson and tap **Save Offline** to keep it on this device. **Offline** opens **Offline Library**.
 
 ### See my child's report card
@@ -471,7 +491,9 @@ Open **Settings** to change your display name, phone, photo, or password. An ema
 
 ---
 
-## Part 5: Troubleshooting
+## Part 5: Getting help
+
+Teachers, students, and parents who were given a claim slip instead of an email invite should read **How to add Teachers, Students, and Parents** in Part 1 for the full claim-code steps.
 
 ### What to do if you forget your password
 
@@ -518,3 +540,9 @@ Then use **Back to sign in** when you are ready to try again.
 **Everyone in the school is refused at the same time**, including the school administrator. The page may say “Your school's access has been suspended. Please contact your school administrator.” or “Your school's TerraLearn account is no longer active. Please contact your school administrator.” Teachers, students, and parents should stop retrying and tell the school administrator. The school administrator should contact the TerraLearn person who set up the school. Have the school name and the web address ready. Another teacher cannot turn access back on, and resetting a password will not fix a paused school.
 
 **A parent sees the wrong child, or no child.** Contact the school administrator and ask them to check **People**, then **Parents**. They can link or correct the child. Parents cannot change that link themselves.
+
+---
+
+## Appendix: Platform Admin
+
+The TerraLearn platform team opens each school with its own web address, invites the school's first administrators, and sets whether the school's access is on trial, active, paused, or closed. Every important change is kept in a permanent record. School staff never use this area. If your school's access is paused, the school administrator should contact the platform team.
