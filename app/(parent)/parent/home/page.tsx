@@ -167,7 +167,15 @@ export default async function ParentHomePage({
               )}
             </section>
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold tracking-tight text-ink">Recent grades</h2>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-sm font-semibold tracking-tight text-ink">Recent grades</h2>
+                <Link
+                  href={childHref("/parent/reports", view.selected.id)}
+                  className="text-sm font-semibold text-brand-primary hover:underline"
+                >
+                  Full report card →
+                </Link>
+              </div>
               {view.grades.length === 0 ? (
                 <EmptyState icon={Inbox} title="No released grades yet." />
               ) : (

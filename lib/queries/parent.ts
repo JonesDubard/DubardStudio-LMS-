@@ -175,6 +175,15 @@ async function linkedChildren(supabase: SupabaseClient): Promise<ParentChild[]> 
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Linked children plus the validated selection; an unlinked `childId` falls back to the first child. */
+export async function getParentChildren(
+  supabase: SupabaseClient,
+  childId: string | undefined,
+): Promise<{ children: ParentChild[]; selected: ParentChild | null }> {
+  const children = await linkedChildren(supabase);
+  return { children, selected: pickChild(children, childId) };
+}
+
 async function subjectByCourse(
   supabase: SupabaseClient,
   studentId: string,

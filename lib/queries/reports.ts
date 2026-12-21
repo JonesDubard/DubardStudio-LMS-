@@ -37,6 +37,20 @@ export type ReportStudent = {
   name: string;
 };
 
+export type ReportTermOption = {
+  id: string;
+  name: string;
+  academicYearName: string;
+  isCurrent: boolean;
+  startDate: string;
+  endDate: string;
+};
+
+export type StudentReportTerms = {
+  terms: ReportTermOption[];
+  selectedTerm: ReportTermOption | null;
+};
+
 type ScorePair = { score: number; maxScore: number };
 
 function unwrap<T>(
@@ -324,4 +338,115 @@ export async function getStudentReportData(
     attendanceAbsent: absent,
     attendanceTotal: total,
   };
+}
+
+/**
+ * Resolves available report-card terms for a student (current term plus any
+ * terms with released scored grades) using the caller's session-scoped client.
+ */
+export async function listStudentReportTerms(
+  supabase: SupabaseClient,
+  studentId: string,
+  requestedTermId?: string,
+): Promise<StudentReportTerms> {
+  if (!UUID_RE.test(studentId)) return { terms: [], selectedTerm: null };
+
+  const [yearsResult, termsResult, gradesResult] = await Promise.all([
+    supabase
+      .from("academic_years")
+      .select("id, name, is_current")
+      .returns<{ id: string; name: string; is_current: boolean }[]>(),
+    supabase
+      .from("terms")
+      .select("id, name, academic_year_id, start_date, end_date, is_current")
+      .returns<
+        {
+          id: string;
+          name: string;
+          academic_year_id: string;
+          start_date: string;
+          end_date: string;
+          is_current: boolean;
+        }[]
+      >(),
+    supabase
+      .from("grades")
+      .select("assessment_id")
+      .eq("student_id", studentId)
+      .not("score", "is", null)
+      .not("released_at", "is", null)
+      .returns<{ assessment_id: string }[]>(),
+  ]);
+
+  const years = unwrap("academic_years", yearsResult);
+  const allTerms = unwrap("terms", termsResult);
+  const grades = unwrap("grades", gradesResult);
+
+  const yearById = new Map(years.map((year) => [year.id, year]));
+  const currentYear = years.find((year) => year.is_current) ?? null;
+  const currentTerm =
+    (currentYear
+      ? allTerms.find(
+          (term) => term.academic_year_id === currentYear.id && term.is_current,
+        )
+      : null) ??
+    allTerms.find((term) => term.is_current) ??
+    null;
+
+  const gradedTermIds = new Set<string>();
+  if (grades.length > 0) {
+    const assessmentIds = unique(grades.map((grade) => grade.assessment_id));
+    const assessmentResult = await supabase
+      .from("assessments")
+      .select("course_id")
+      .in("id", assessmentIds)
+      .returns<{ course_id: string }[]>();
+    const courseIds = unique(
+      unwrap("assessments", assessmentResult).map((row) => row.course_id),
+    );
+    if (courseIds.length > 0) {
+      const courseResult = await supabase
+        .from("courses")
+        .select("term_id")
+        .in("id", courseIds)
+        .returns<{ term_id: string }[]>();
+      for (const row of unwrap("courses", courseResult)) {
+        gradedTermIds.add(row.term_id);
+      }
+    }
+  }
+
+  const options: ReportTermOption[] = allTerms
+    .filter((term) => term.id === currentTerm?.id || gradedTermIds.has(term.id))
+    .map((term) => ({
+      id: term.id,
+      name: term.name,
+      academicYearName: yearById.get(term.academic_year_id)?.name ?? "",
+      isCurrent: term.id === currentTerm?.id,
+      startDate: term.start_date,
+      endDate: term.end_date,
+    }))
+    .sort((a, b) => {
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+      const endCmp = b.endDate.localeCompare(a.endDate);
+      if (endCmp !== 0) return endCmp;
+      const startCmp = b.startDate.localeCompare(a.startDate);
+      if (startCmp !== 0) return startCmp;
+      return a.name.localeCompare(b.name);
+    });
+
+  const requested =
+    requestedTermId && UUID_RE.test(requestedTermId)
+      ? options.find((term) => term.id === requestedTermId) ?? null
+      : null;
+
+  const selectedTerm =
+    requested ??
+    (currentTerm
+      ? options.find((term) => term.id === currentTerm.id) ?? null
+      : null) ??
+    options[0] ??
+    null;
+
+  return { terms: options, selectedTerm };
 }
