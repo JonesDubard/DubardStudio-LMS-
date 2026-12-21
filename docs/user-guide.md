@@ -173,6 +173,8 @@ Attendance is kept per class and per date.
 
 The report uses released grades only. A saved draft mark stays off the card. If the student has no released grades yet, the card says **No released grades yet.** Subject percentage is total score divided by total max score. Letter grades are above 90 A, above 80 B, above 70 C, above 60 D, otherwise F.
 
+Students and their linked parents can open the same report card on screen, but they cannot print or download it. Their card says “For a printed copy, contact your school administrator.” When a family asks for a printed copy, print it from **Reports**.
+
 ### Settings
 
 Open **Settings** to change your **Display name**, **Phone**, profile photo, or password. Email accounts also show **Login email**. A Login ID account shows **Login ID** instead, and that ID cannot be changed here.
@@ -311,7 +313,7 @@ You need your school’s web address, your Email or Login ID, and your password.
 6. Tap **Sign in**. If the button looks grey, wait until the page has finished loading, then tap it once.
 7. You should see **Student Home** and a greeting with your name.
 
-Along the bottom of the phone you will see **Home**, **Classes**, **Library**, **Offline**, **Grades**, and **Settings**. Home is your learning list for today.
+Along the bottom of the phone you will see **Home**, **Classes**, **Library**, **Offline**, **Grades**, and **Settings**. Home is your learning list for today. It also shows **Notices & Due Dates**, with announcements for students or the whole school.
 
 If you sign in with an email and forget the password, use **Forgot password**. If you sign in with a Login ID, ask the school office for a new claim slip. See Part 5.
 
@@ -341,6 +343,29 @@ Quizzes and paper tests do not have a Hand in button. The assignment page says t
 3. Each card shows the title, the score, and the teacher’s feedback when they wrote some.
 
 You only see a grade after the teacher releases it. If you handed work in and nothing is listed yet, the teacher may still be marking. An unreleased paper quiz will not appear here.
+
+### View my report card
+
+Your report card puts the whole term on one page.
+
+1. Tap **Grades**.
+2. Tap **View full report card** at the top of the page. You can also go straight to `/reports`.
+3. Under **Term**, choose the term you want. The list has the current term, marked **(Current)**, and any past term where you have released grades.
+4. Tap **Back to grades** when you are finished.
+
+The card shows:
+
+- your school’s logo and name, **Report Card**, the term, and the academic year
+- your name and your class
+- a table with **Subject**, **Percentage**, and **Letter Grade** for each subject
+- **Total aggregate**, as a percentage with a letter grade and your total points
+- your attendance for that term, such as “Attendance: 45 present, 2 absent, 1 late (95.8%)”. Late counts as attending.
+
+If no attendance has been saved for the term, the card says “No attendance recorded yet for this term”.
+
+If no grades have been released for the term, the card says “No released grades yet for [term]. You'll see your report card here once your teachers release grades.” If your school has not set up a term yet, you will see “No report card available yet.”
+
+Your report card is for viewing only. There is no print or download button. The card says “For a printed copy, contact your school administrator.”
 
 ### How to save a lesson and use Offline
 
@@ -389,7 +414,7 @@ If you see “No children linked to your account.”, contact the school adminis
 
 ### How to switch between multiple children
 
-When more than one child is linked to you, their names appear under **Children** on Home, Assignments, and Grades.
+When more than one child is linked to you, their names appear under **Children** on Home, Assignments, Grades, and the report card.
 
 1. Tap the child’s name.
 2. The page reloads for that child. Upcoming work, overdue work, grades, and attendance all change to match the child you tapped.
@@ -406,13 +431,39 @@ On **Home** you will see:
 3. **Notices & Due Dates**, with announcements meant for parents or the whole school.
 4. **Upcoming** shows work that is still due. Open **Assignments** for the fuller list.
 5. **Overdue** shows work that is past the due date and still needs attention.
-6. **Recent grades** shows marks the teacher has released, including the score and any feedback.
+6. **Recent grades** shows marks the teacher has released, including the score and any feedback. Tap **Full report card →** beside the heading to see the whole term.
 
 A quiet list is normal. “No upcoming assignments.” means nothing is due right now. “No released grades yet.” means the teacher has not released marks.
 
 You will not see a grade the teacher has not released. Paper quizzes appear only after the teacher releases them.
 
 **Library** lists the child’s published lessons, plus sample study guides until the school library is connected. Open a lesson and tap **Save Offline** to keep it on this device. **Offline** opens **Offline Library**.
+
+### See my child's report card
+
+The report card shows your child’s whole term on one page. There are three ways to open it:
+
+1. On **Home**, in the **Recent grades** heading, tap **Full report card →**.
+2. On **Grades**, tap **View full report card** at the top of the page.
+3. Or go straight to `/parent/reports`.
+
+The card has the same layout your child sees:
+
+- the school’s logo and name, **Report Card**, the term, and the academic year
+- your child’s name and class
+- a table with **Subject**, **Percentage**, and **Letter Grade** for each subject
+- **Total aggregate**, as a percentage with a letter grade and total points
+- attendance for that term, such as “Attendance: 45 present, 2 absent, 1 late (95.8%)”. Late counts as attending.
+
+If no attendance has been saved for the term, the card says “No attendance recorded yet for this term”. That means the teacher has not saved marks yet. It does not mean your child was absent.
+
+**More than one child.** Tap a name under **Children** at the top of the page. The report card reloads for that child and goes back to that child’s current term.
+
+**Choosing a term.** Under **Term**, choose the term you want. The list has the current term, marked **(Current)**, and any past term where your child has released grades.
+
+If no grades have been released for the term, the page says “No released grades yet for [child name] this term.” If no child is linked to you, you will see “No children linked to your account.” and “Please contact your school administrator to link your child.”
+
+The report card is for viewing only. There is no print or download button. The card says “For a printed copy, contact your school administrator.”
 
 ### Settings
 
