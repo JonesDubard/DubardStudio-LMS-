@@ -27,11 +27,15 @@ function initialsOf(name: string): string {
 export function ProfileForm({
   fullName,
   email,
+  loginHandle,
+  isHandleOnly,
   phone,
   photoUrl,
 }: {
   fullName: string;
   email: string;
+  loginHandle: string | null;
+  isHandleOnly: boolean;
   phone: string;
   /** A short-lived signed link to the current photo, or null when there is none. */
   photoUrl: string | null;
@@ -60,7 +64,11 @@ export function ProfileForm({
     setError(null);
     setNotice(null);
     setPending(true);
-    const result = await updateProfile({ fullName: name, email: address, phone: phoneNumber });
+    const result = await updateProfile(
+      isHandleOnly
+        ? { fullName: name, phone: phoneNumber }
+        : { fullName: name, email: address, phone: phoneNumber },
+    );
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -203,22 +211,34 @@ export function ProfileForm({
             maxLength={30}
           />
         </FormField>
-        <FormField
-          id="email"
-          label="Login email"
-          helperText="This is the address you use to sign in. A change is confirmed by email before it applies."
-        >
-          <input
+        {isHandleOnly ? (
+          <div>
+            <p className="text-sm font-medium text-ink">Login ID</p>
+            <p className="mt-1 font-mono text-sm font-semibold tracking-wide text-ink">
+              {loginHandle || "—"}
+            </p>
+            <p className="mt-1 text-xs text-ink-muted">
+              This is the ID you use to sign in. It cannot be changed here.
+            </p>
+          </div>
+        ) : (
+          <FormField
             id="email"
-            name="email"
-            type="email"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            className={fieldControl}
-            autoComplete="email"
-            required
-          />
-        </FormField>
+            label="Login email"
+            helperText="This is the address you use to sign in. A change is confirmed by email before it applies."
+          >
+            <input
+              id="email"
+              name="email"
+              type="email"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              className={fieldControl}
+              autoComplete="email"
+              required
+            />
+          </FormField>
+        )}
         {error ? (
           <p role="alert" className={alertError}>
             {error}

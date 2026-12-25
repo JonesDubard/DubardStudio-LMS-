@@ -1,11 +1,15 @@
 /**
- * Parent reads. Children, their work and their lessons come from the 0051 database functions
+ * Parent reads. Children, their work and their lessons come from the 0053 database functions
  * (parent_children_list, parent_child_work, parent_child_lessons), which check that the caller is an
  * active parent of the school and that the child is theirs. Grades still read the tables, where RLS
  * limits rows to the parent's linked children. Do not filter tenant_id here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getChildTermAttendance } from "@/lib/queries/attendance";
+import {
+  listChildLessonActivity,
+  type LessonActivityItem,
+} from "@/lib/lessons/views";
 
 type QueryError = { message: string };
 
@@ -55,6 +59,7 @@ export type ParentView = {
   overdueNext: string | null;
   grades: ParentGrade[];
   attendance: ParentAttendanceSummary | null;
+  lessonActivity: LessonActivityItem[];
 };
 
 type EnrollmentRow = {
@@ -152,6 +157,15 @@ async function linkedChildren(supabase: SupabaseClient): Promise<ParentChild[]> 
   const { data, error } = await supabase.rpc("parent_children_list");
   if (error) throw new Error(`parent_children_list: ${error.message}`);
   return (data as { children: ParentChild[] }).children;
+}
+
+/** Linked children plus the validated selection; an unlinked `childId` falls back to the first child. */
+export async function getParentChildren(
+  supabase: SupabaseClient,
+  childId: string | undefined,
+): Promise<{ children: ParentChild[]; selected: ParentChild | null }> {
+  const children = await linkedChildren(supabase);
+  return { children, selected: pickChild(children, childId) };
 }
 
 async function subjectByCourse(
@@ -405,14 +419,16 @@ export async function getParentView(
       overdueNext: null,
       grades: [],
       attendance: null,
+      lessonActivity: [],
     };
   }
 
-  const [upcoming, overdue, grades, attendance] = await Promise.all([
+  const [upcoming, overdue, grades, attendance, lessonActivity] = await Promise.all([
     listParentWork(supabase, selected.id, "upcoming", cursors.upcoming ?? null),
     listParentWork(supabase, selected.id, "overdue", cursors.overdue ?? null),
     gradesFor(supabase, selected.id),
     getChildTermAttendance(supabase, selected.id),
+    listChildLessonActivity(supabase, selected.id),
   ]);
 
   return {
@@ -425,5 +441,6 @@ export async function getParentView(
     overdueNext: overdue.nextCursor,
     grades,
     attendance,
+    lessonActivity,
   };
 }

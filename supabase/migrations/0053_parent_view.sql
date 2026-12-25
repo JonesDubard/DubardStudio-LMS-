@@ -1,20 +1,4 @@
--- 0051: the parent view. A parent follows each of their children's work and lessons, read-only.
---
---   parent_children_list()
---     { "children": [ { "id", "name" } ] }       linked children who are active students, by name
---
---   parent_child_work(p_child_id, p_list, p_page_size, p_cursor)
---     p_list = 'upcoming'  published assessments due from now on (or with no due date), soonest first,
---                          no due date last
---     p_list = 'overdue'   published assignments past their due date that the child has not handed in
---                          and that have no released grade, most recently missed first
---     { "items": [ { "id", "title", "type", "due_date", "status", "course_id", "class_name",
---                    "subject_name" } ], "paging": { "page_size", "next_cursor" } }
---
---   parent_child_lessons(p_child_id, p_page_size, p_cursor)
---     published lessons of the child's classes, newest first
---     { "items": [ { "id", "title", "description", "published_at", "course_id", "class_name",
---                    "subject_name" } ], "paging": { "page_size", "next_cursor" } }
+-- 0053: the parent view. A parent follows each of their children's work and lessons, read-only.
 --
 -- Who may call them: an active parent of the school in their token (assert_active_parent()).
 -- Which children: only the caller's own linked children in this school who are still active students.
@@ -25,9 +9,8 @@
 -- and its child, so it cannot be reused for another list or another child.
 --
 -- Parents can't change anything: these functions only read, and the table rules give parents no
--- insert, update or delete (checked in tests/rls/0051_parent_view_tests.sql).
+-- insert, update or delete (checked in tests/rls/0053_parent_view_tests.sql).
 --
--- Safe to re-run. Needs 0008, 0009, 0021, 0043 (indexes) and 0047 (is_active_member()).
 
 BEGIN;
 

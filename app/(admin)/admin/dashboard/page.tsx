@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  CalendarCheck,
   Files,
   GraduationCap,
   Palette,
@@ -20,8 +21,9 @@ import {
   getTerms,
 } from "@/lib/queries/academic";
 import { getAnnouncements } from "@/lib/queries/announcements";
+import { getAdminAttendanceOverview } from "@/lib/queries/attendance";
 import { createClient } from "@/lib/supabase/server";
-import { surfaceCard } from "@/lib/ui/styles";
+import { buttonSecondary, surfaceCard } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "School Admin Dashboard",
@@ -29,6 +31,14 @@ export const metadata: Metadata = {
 
 function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function todayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 const areas: {
@@ -61,16 +71,24 @@ const areas: {
     description: "Assignments across the school.",
     icon: Files,
   },
+  {
+    href: "/admin/attendance",
+    title: "Attendance",
+    description: "Today’s marked and pending classes.",
+    icon: CalendarCheck,
+  },
 ];
 
 export default async function AdminDashboardPage() {
   const brand = await readShellBrand();
   const supabase = await createClient();
-  const [years, classes, subjects, announcements] = await Promise.all([
+  const today = todayIsoDate();
+  const [years, classes, subjects, announcements, attendance] = await Promise.all([
     getAcademicYears(supabase),
     getClasses(supabase),
     getSubjects(supabase),
     getAnnouncements(supabase, { role: "school_admin", limit: 8 }),
+    getAdminAttendanceOverview(supabase, today),
   ]);
   const currentYear = years.find((year) => year.is_current) ?? null;
   const terms = currentYear ? await getTerms(supabase, currentYear.id) : [];
@@ -113,6 +131,11 @@ export default async function AdminDashboardPage() {
     activeStudentCount: enrollmentCountResult.count ?? 0,
   });
   const schoolName = brand.schoolName ?? "School";
+  const markedClasses = attendance.filter((entry) => entry.marked).length;
+  const pendingClasses = attendance.length - markedClasses;
+  const presentCount = attendance.reduce((sum, entry) => sum + entry.present, 0);
+  const absentCount = attendance.reduce((sum, entry) => sum + entry.absent, 0);
+  const lateCount = attendance.reduce((sum, entry) => sum + entry.late, 0);
 
   return (
     <main className="min-w-0 flex-1">
@@ -161,6 +184,48 @@ export default async function AdminDashboardPage() {
         </section>
 
         <AdminOnboardingChecklist {...onboarding} />
+
+        <section className={`${surfaceCard} p-5`}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-ink">
+                Attendance today
+              </h2>
+              <p className="mt-1 text-sm text-ink-secondary">
+                {attendance.length === 0
+                  ? "Add classes before attendance can be marked."
+                  : `${markedClasses} of ${attendance.length} classes marked · ${pendingClasses} pending`}
+              </p>
+            </div>
+            <Link href="/admin/attendance" className={buttonSecondary}>
+              Open attendance
+            </Link>
+          </div>
+          {attendance.length > 0 ? (
+            <>
+              <p className="mt-4 text-sm text-ink">
+                Present {presentCount} · Absent {absentCount} · Late {lateCount}
+              </p>
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {attendance.map((entry) => (
+                  <li
+                    key={entry.classId}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate font-medium text-ink">
+                      {entry.className}
+                    </span>
+                    <span className="shrink-0 text-ink-secondary">
+                      {entry.marked
+                        ? `P ${entry.present} · A ${entry.absent} · L ${entry.late}`
+                        : "Pending"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
 
         <section>
           <h2 className="text-lg font-semibold tracking-tight text-ink">School setup</h2>

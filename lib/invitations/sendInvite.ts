@@ -28,6 +28,7 @@ export interface InviteInput {
   inviteeName?: string;
   newOnly?: boolean;
   platformAdminId?: string;
+  resend?: boolean;
 }
 
 export type InviteResult =
@@ -58,13 +59,24 @@ export async function sendInvite(input: InviteInput, deps: InviteDeps): Promise<
   if (input.platformAdminId && input.role !== "school_admin") {
     return { ok: false, code: "invalid_role", message: "platformAdminId is only for School Admin invites" };
   }
+  // create_school_admin_invitation is create-only and writes invite.create.
+  // A School Admin resend must still rotate the token on the open row, so it
+  // uses upsert_invitation; the caller records invite.resend with the actor.
   const up = input.platformAdminId
-    ? await deps.db.rpc("create_school_admin_invitation", {
-      p_tenant_id: input.tenantId,
-      p_email: input.email,
-      p_actor_id: input.platformAdminId,
-      p_token_hash: tokenHash,
-    })
+    ? input.resend
+      ? await deps.db.rpc("upsert_invitation", {
+        p_tenant_id: input.tenantId,
+        p_email: input.email,
+        p_role: input.role,
+        p_invited_by: null,
+        p_token_hash: tokenHash,
+      })
+      : await deps.db.rpc("create_school_admin_invitation", {
+        p_tenant_id: input.tenantId,
+        p_email: input.email,
+        p_actor_id: input.platformAdminId,
+        p_token_hash: tokenHash,
+      })
     : await deps.db.rpc(input.newOnly ? "create_school_invitation" : "upsert_invitation", {
       p_tenant_id: input.tenantId,
       p_email: input.email,

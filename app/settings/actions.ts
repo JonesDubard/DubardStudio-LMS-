@@ -4,12 +4,12 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { firstZodMessage } from "@/lib/academic/schema";
-import { assertNotSyntheticEmail } from "@/lib/auth/synthetic-email";
+import { assertNotSyntheticEmail, isSyntheticEmail } from "@/lib/auth/synthetic-email";
 import { createClient } from "@/lib/supabase/server";
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(1, "Name is required.").max(200),
-  email: z.string().trim().email("Enter a valid email address.").max(320),
+  email: z.string().trim().email("Enter a valid email address.").max(320).optional(),
   // Optional: leave it out to keep the saved phone, send "" to clear it.
   phone: z
     .string()
@@ -29,21 +29,37 @@ function fail(error: string): ProfileUpdateResult {
 
 export async function updateProfile(input: {
   fullName: string;
-  email: string;
+  email?: string;
   phone?: string;
 }): Promise<ProfileUpdateResult> {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return fail(firstZodMessage(parsed.error));
-  const reserved = assertNotSyntheticEmail(parsed.data.email);
-  if (reserved) return fail(reserved);
 
   const supabase = await createClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return fail("You need to sign in again.");
 
-  const fullName = parsed.data.fullName;
-  const email = parsed.data.email.toLowerCase();
   const currentEmail = (userData.user.email ?? "").toLowerCase();
+  const profileResult = await supabase
+    .from("profiles")
+    .select("login_handle, email")
+    .eq("id", userData.user.id)
+    .maybeSingle<{ login_handle: string | null; email: string | null }>();
+  if (profileResult.error) return fail(profileResult.error.message);
+
+  const isHandleOnly =
+    Boolean(profileResult.data?.login_handle) ||
+    isSyntheticEmail(currentEmail) ||
+    isSyntheticEmail(profileResult.data?.email);
+
+  const fullName = parsed.data.fullName;
+  let email: string | null = null;
+  if (!isHandleOnly) {
+    if (!parsed.data.email) return fail("Enter a valid email address.");
+    const reserved = assertNotSyntheticEmail(parsed.data.email);
+    if (reserved) return fail(reserved);
+    email = parsed.data.email.toLowerCase();
+  }
 
   // Only the columns a signed-in user may change (full_name, phone, photo_file_id).
   // The database refuses anything else, and refuses any row that is not their own.
@@ -74,7 +90,7 @@ export async function updateProfile(input: {
   // to the new address. The database copies the confirmed address to profiles.email
   // (trigger on auth.users), so this code never writes profiles.email.
   let notice = "Saved.";
-  if (email !== currentEmail) {
+  if (email && email !== currentEmail) {
     const { data: updated, error: emailError } = await supabase.auth.updateUser({ email });
     if (emailError) {
       return fail(`Your details were saved, but the login address was not. ${emailError.message}`);

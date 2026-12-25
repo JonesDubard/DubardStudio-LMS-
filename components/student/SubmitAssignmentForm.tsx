@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { submitAssignment } from "@/lib/queries/assessments";
+import { uploadFileViaSignedUrl } from "@/lib/uploads/browser-upload";
 import { alertError, buttonPrimary, fieldControl, fieldLabel, surfaceCard } from "@/lib/ui/styles";
 
 export function SubmitAssignmentForm({
@@ -17,17 +18,55 @@ export function SubmitAssignmentForm({
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setStatus(null);
     setPending(true);
-    const result = await submitAssignment(assessmentId, mode === "attach" ? "" : text, file);
+
+    let fileId: string | null = null;
+    if (file && file.size > 0) {
+      setStatus("Uploading file…");
+      const uploaded = await uploadFileViaSignedUrl(
+        file,
+        { kind: "submission", assessmentId },
+        (step) => {
+          if (step === "requesting") setStatus("Preparing upload…");
+          else if (step === "uploading") setStatus("Uploading file…");
+          else if (step === "completing") setStatus("Saving file…");
+        },
+      );
+      if (!uploaded.ok) {
+        setPending(false);
+        setStatus(null);
+        setError(uploaded.error);
+        return;
+      }
+      fileId = uploaded.result.fileId ?? null;
+      if (!fileId) {
+        setPending(false);
+        setStatus(null);
+        setError("The file was not saved. Try again.");
+        return;
+      }
+    }
+
+    setStatus(mode === "attach" ? "Attaching…" : "Handing in…");
+    const result = await submitAssignment(
+      assessmentId,
+      mode === "attach" ? "" : text,
+      fileId,
+    );
     setPending(false);
+    setStatus(null);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    setFile(null);
+    setText("");
     router.refresh();
   }
 
@@ -35,6 +74,11 @@ export function SubmitAssignmentForm({
     <form className={`space-y-4 p-5 ${surfaceCard}`} onSubmit={onSubmit}>
       {error ? (
         <p className={alertError}>{error}</p>
+      ) : null}
+      {status ? (
+        <p role="status" className="text-sm text-ink-secondary">
+          {status}
+        </p>
       ) : null}
       {mode === "hand-in" ? (
         <>
@@ -66,7 +110,7 @@ export function SubmitAssignmentForm({
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
         <p className="mt-1 text-sm text-ink-secondary">
-          PDF, Word, JPEG, PNG, or WebP. 10 MB maximum.
+          PDF, Word, JPEG, PNG, or WebP. Under 10 MB.
         </p>
       </div>
       <button
@@ -74,7 +118,11 @@ export function SubmitAssignmentForm({
         disabled={pending}
         className={`${buttonPrimary} min-h-12 w-full`}
       >
-        {pending ? "Handing in..." : mode === "attach" ? "Attach file" : "Hand in"}
+        {pending
+          ? status ?? "Working…"
+          : mode === "attach"
+            ? "Attach file"
+            : "Hand in"}
       </button>
     </form>
   );

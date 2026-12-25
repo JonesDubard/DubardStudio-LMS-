@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Award } from "lucide-react";
+import Link from "next/link";
+import { Award, FileText } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStudentGradeGroups } from "@/lib/queries/student";
 import { createClient } from "@/lib/supabase/server";
+import { buttonSecondary } from "@/lib/ui/styles";
 
 function gradeTone(percentage: number) {
   if (percentage >= 80) {
@@ -34,7 +36,17 @@ export default async function StudentGradesPage() {
 
   return (
     <>
-      <PageHeader variant="section" eyebrow="Student" title="Grades" />
+      <PageHeader
+        variant="section"
+        eyebrow="Student"
+        title="Grades"
+        action={
+          <Link href="/reports" className={buttonSecondary}>
+            <FileText size={16} aria-hidden />
+            View full report card
+          </Link>
+        }
+      />
       <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-6 md:px-8">
         {groups.length === 0 ? (
           <EmptyState icon={Award} title="No released grades yet." />

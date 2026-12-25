@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { TeacherSideNav } from "@/components/teacher/TeacherSideNav";
+import { requirePersonaRole } from "@/lib/auth/role-guard";
 import { readShellBrand } from "@/lib/branding/shell";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,6 +20,7 @@ async function teacherFullName(): Promise<string> {
 }
 
 export default async function TeacherLayout({ children }: { children: ReactNode }) {
+  await requirePersonaRole("teacher");
   const [teacherName, brand] = await Promise.all([teacherFullName(), readShellBrand()]);
 
   return (

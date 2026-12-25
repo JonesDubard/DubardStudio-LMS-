@@ -3,7 +3,6 @@
 --   invitations.delivery / login_handle / profile_id
 --   allocate_login_handle, create_claim_invitation, check_claim, complete_claim, regenerate_claim_invitation
 --   custom_access_token_hook emits must_change_password
--- Needs 0005, 0008, 0010, 0016. Safe to re-run.
 
 BEGIN;
 

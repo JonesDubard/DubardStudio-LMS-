@@ -15,6 +15,15 @@ function fakeDb() {
   let n = 0;
   const db: Rpc = {
     async rpc(fn, a) {
+      if (fn === "create_school_admin_invitation") {
+        const email = String(a.p_email).trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { data: null, error: { message: "invalid_email: a valid email is required" } };
+        const hit = rows.find((r) => r.tenant_id === a.p_tenant_id && r.email === email && r.role === "school_admin" && r.status === "pending");
+        if (hit) return { data: null, error: { message: `already_invited: ${email} already has an open invite` } };
+        const r = { id: `inv-${++n}`, tenant_id: String(a.p_tenant_id), email, role: "school_admin", token_hash: String(a.p_token_hash), status: "pending", sent_at: null };
+        rows.push(r);
+        return { data: [{ invitation_id: r.id, reused: false }], error: null };
+      }
       if (fn === "upsert_invitation") {
         const email = String(a.p_email).trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { data: null, error: { message: "invalid_email: a valid email is required" } };
@@ -47,12 +56,14 @@ function fakeMail(failTimes = 0) {
 }
 
 const school = { id: "t1", name: "Sint-Jan College", contact_email: "Ada@Example.test", contact_name: "Ada" };
+const PA = "f0000000-0000-4000-8000-000000000001";
 let tok = 0;
 const opts = (db: Rpc, send: EmailSender) => ({ db, send, newToken: () => `token-number-${String(++tok).padStart(4, "0")}-padding`, acceptUrl: (t: string) => `https://app.test/invite?token=${t}` });
+const firstInvite = (schoolRow: typeof school, db: Rpc, send: EmailSender) => inviteFirstSchoolAdmin(schoolRow, opts(db, send), PA);
 
 test("creating a school sends exactly one School Admin invite and sets sent_at", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail();
-  const r = await inviteFirstSchoolAdmin(school, opts(db, send));
+  const r = await firstInvite(school, db, send);
   assert.deepEqual([r.ok, r.ok && r.sent], [true, true]);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, "ada@example.test");
@@ -63,7 +74,7 @@ test("creating a school sends exactly one School Admin invite and sets sent_at",
 
 test("the emailed link carries the token whose hash is stored (and never the hash)", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail();
-  await inviteFirstSchoolAdmin(school, opts(db, send));
+  await firstInvite(school, db, send);
   const token = new URL(sent[0].acceptUrl).searchParams.get("token")!;
   assert.equal(rows[0].token_hash, hashToken(token));
   assert.notEqual(token, rows[0].token_hash);
@@ -76,7 +87,7 @@ test("hashToken is sha256 hex, as invitation_token_hash() in 0016", () => {
 
 test("a failed send leaves sent_at empty, still reports the invitation, and sends nothing", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail(1);
-  const r = await inviteFirstSchoolAdmin(school, opts(db, send));
+  const r = await firstInvite(school, db, send);
   assert.equal(r.ok, true);
   assert.equal(r.ok && r.sent, false);
   assert.equal(r.ok && !r.sent && r.emailError, "resend_500");
@@ -86,8 +97,8 @@ test("a failed send leaves sent_at empty, still reports the invitation, and send
 
 test("a failed send can be resent: same invitation, sent_at set, one email", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail(1);
-  const first = await inviteFirstSchoolAdmin(school, opts(db, send));
-  const again = await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) });
+  const first = await firstInvite(school, db, send);
+  const again = await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) }, undefined, PA);
   assert.ok(first.ok && again.ok);
   assert.equal(again.ok && again.sent, true);
   assert.equal(again.ok && again.invitationId, first.ok && first.invitationId);
@@ -98,8 +109,8 @@ test("a failed send can be resent: same invitation, sent_at set, one email", asy
 
 test("resending never creates a second invitation, and only the newest link matches", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail();
-  await inviteFirstSchoolAdmin(school, opts(db, send));
-  for (let i = 0; i < 4; i++) await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) });
+  await firstInvite(school, db, send);
+  for (let i = 0; i < 4; i++) await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) }, undefined, PA);
   assert.equal(rows.length, 1);
   assert.equal(sent.length, 5);
   const tokens = sent.map((s) => new URL(s.acceptUrl).searchParams.get("token")!);
@@ -118,9 +129,9 @@ test("a retry of the same send uses the same idempotency key (Resend will not de
 
 test("resend with nothing open (accepted, or never created) is an error, not a new invitation", async () => {
   const { db, rows } = fakeDb(); const { send, sent } = fakeMail();
-  await inviteFirstSchoolAdmin(school, opts(db, send));
+  await firstInvite(school, db, send);
   rows[0].status = "accepted";
-  const r = await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) });
+  const r = await resendSchoolAdminInvite("t1", { ...opts(db, send), read: readerFor(db, rows, school) }, undefined, PA);
   assert.deepEqual([r.ok, !r.ok && r.code], [false, "no_open_invite"]);
   assert.equal(rows.length, 1);
   assert.equal(sent.length, 1);

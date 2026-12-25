@@ -1,8 +1,18 @@
 import { SignOutButton } from "@/components/shared/SignOutButton";
 import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 import { ProfileForm } from "@/components/settings/ProfileForm";
+import {
+  isSyntheticEmail,
+  SYNTHETIC_EMAIL_DOMAIN,
+} from "@/lib/auth/synthetic-email";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
+
+function handleFromSyntheticEmail(email: string): string | null {
+  if (!isSyntheticEmail(email)) return null;
+  const handle = email.trim().toLowerCase().split(`@${SYNTHETIC_EMAIL_DOMAIN}`)[0];
+  return handle || null;
+}
 
 /** A short-lived link to the profile photo, made by the files-sign function. */
 async function photoLink(
@@ -24,13 +34,14 @@ export async function SettingsScreen() {
   const profileResult = userData.user
     ? await supabase
         .from("profiles")
-        .select("full_name, email, phone, photo_file_id")
+        .select("full_name, email, phone, photo_file_id, login_handle")
         .eq("id", userData.user.id)
         .maybeSingle<{
           full_name: string;
           email: string;
           phone: string | null;
           photo_file_id: string | null;
+          login_handle: string | null;
         }>()
     : { data: null, error: null };
 
@@ -40,6 +51,9 @@ export async function SettingsScreen() {
 
   const profile = profileResult.data;
   const loginEmail = userData.user?.email ?? profile?.email ?? "";
+  const loginHandle =
+    profile?.login_handle?.trim() || handleFromSyntheticEmail(loginEmail);
+  const isHandleOnly = Boolean(loginHandle) || isSyntheticEmail(loginEmail);
   const photoUrl = await photoLink(supabase, profile?.photo_file_id ?? null);
 
   return (
@@ -53,7 +67,9 @@ export async function SettingsScreen() {
       {profile ? (
         <ProfileForm
           fullName={profile.full_name}
-          email={loginEmail}
+          email={isHandleOnly ? "" : loginEmail}
+          loginHandle={loginHandle}
+          isHandleOnly={isHandleOnly}
           phone={profile.phone ?? ""}
           photoUrl={photoUrl}
         />

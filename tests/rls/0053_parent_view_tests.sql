@@ -1,6 +1,6 @@
--- Tests for 0051: the parent view (US-075).
--- Run on a database with 0001-0051 applied; rolled back at the end.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0051_parent_view_tests.sql
+-- Tests for 0053: the parent view (US-075).
+-- Run on a database with 0001-0053 applied; rolled back at the end.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0053_parent_view_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
 -- What is checked, by task:
@@ -516,5 +516,5 @@ SELECT rls_test.refused('a cursor with a bad date is refused', format('SELECT pu
     format('{"t":"yesterday","i":"00000000-0000-0000-0000-000000000000","ch":"%s","d":"parent_lessons"}', rls_test.id('s1')))), 'invalid_cursor');
 SELECT rls_test.refused('a child that is not mine is refused before any cursor is read', format('SELECT public.parent_child_lessons(%L, 5, %L)', rls_test.id('s6'), :'lcur'), 'not_found');
 
-\echo 'All 0051 parent view tests passed. Rolling back.'
+\echo 'All 0053 parent view tests passed. Rolling back.'
 ROLLBACK;

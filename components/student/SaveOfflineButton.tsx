@@ -4,18 +4,28 @@ import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { openLessonMaterial } from "@/lib/queries/assessments";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { offlineDb } from "@/lib/offline/db";
+import {
+  ensureOfflineDb,
+  OFFLINE_CACHE_RESET_MESSAGE,
+  peekOfflineCacheResetNotice,
+  type SavedOfflineFile,
+} from "@/lib/offline/db";
+import {
+  rememberOfflineIdentity,
+  type OfflineAllowedRole,
+} from "@/lib/offline/identity";
 import { createClient } from "@/lib/supabase/client";
 import { alertError, buttonPrimary } from "@/lib/ui/styles";
 
 type OfflineMaterial = {
   id: string;
   kind: string;
+  name?: string;
   externalUrl: string | null;
   downloadable: boolean;
 };
 
-export type OfflineAllowedRole = "student" | "parent";
+export type { OfflineAllowedRole };
 
 type SaveOfflineButtonProps = {
   tenantId: string;
@@ -38,21 +48,28 @@ export function SaveOfflineButton({
   const [status, setStatus] = useState<"ready" | "saving" | "saved">("ready");
   const [error, setError] = useState<string | null>(null);
   const [pdfWarning, setPdfWarning] = useState<string | null>(null);
-  const pdfCount = lesson.materials.filter(
-    (material) => material.kind === "pdf",
+  const fileCount = lesson.materials.filter(
+    (material) => material.downloadable,
   ).length;
 
   useEffect(() => {
     let active = true;
 
-    offlineDb.saved_lessons
-      .get([tenantId, userId, lesson.id])
+    void ensureOfflineDb()
+      .then(({ db, reset }) => {
+        if (!active) return null;
+        if (reset || peekOfflineCacheResetNotice()) {
+          setPdfWarning(OFFLINE_CACHE_RESET_MESSAGE);
+        }
+        return db.saved_lessons.get([tenantId, userId, lesson.id]);
+      })
       .then((savedLesson) => {
         if (active && savedLesson) {
           setStatus("saved");
-          if (pdfCount > savedLesson.pdfUrls.length) {
+          const savedFiles = savedLesson.files?.length ?? savedLesson.pdfUrls.length;
+          if (fileCount > savedFiles) {
             setPdfWarning(
-              "Lesson text is saved, but some PDFs are not available offline.",
+              "Lesson text is saved, but some files are not available offline.",
             );
           }
         }
@@ -60,8 +77,8 @@ export function SaveOfflineButton({
       .catch((cause: unknown) => {
         if (active) {
           setError(
-            cause instanceof Error
-              ? cause.message
+            cause instanceof Error && cause.name === "UpgradeError"
+              ? OFFLINE_CACHE_RESET_MESSAGE
               : "Could not check offline storage.",
           );
         }
@@ -70,7 +87,7 @@ export function SaveOfflineButton({
     return () => {
       active = false;
     };
-  }, [lesson.id, pdfCount, tenantId, userId]);
+  }, [lesson.id, fileCount, tenantId, userId]);
 
   async function saveOffline() {
     setError(null);
@@ -101,11 +118,20 @@ export function SaveOfflineButton({
       const currentUserId = session.user.id;
       const currentTenantId = claims.tenantId;
 
-      const pdfMaterials = lesson.materials.filter(
-        (material) => material.kind === "pdf",
+      rememberOfflineIdentity({
+        tenantId: currentTenantId,
+        userId: currentUserId,
+        role: allowedRole,
+      });
+
+      const fileMaterials = lesson.materials.filter(
+        (material) => material.downloadable,
       );
       const description = lesson.description ?? "";
-      await offlineDb.saved_lessons.put({
+      const { db, reset } = await ensureOfflineDb();
+      const cacheReset = reset || peekOfflineCacheResetNotice();
+      if (cacheReset) setPdfWarning(OFFLINE_CACHE_RESET_MESSAGE);
+      await db.saved_lessons.put({
         id: lesson.id,
         tenantId: currentTenantId,
         userId: currentUserId,
@@ -113,12 +139,13 @@ export function SaveOfflineButton({
         description: lesson.description,
         htmlContent: description,
         pdfUrls: [],
+        files: [],
         savedAt: new Date().toISOString(),
       });
       lessonSaved = true;
       setStatus("saved");
 
-      if (pdfMaterials.length === 0) return;
+      if (fileMaterials.length === 0) return;
 
       let cache: Cache | null = null;
       try {
@@ -127,78 +154,64 @@ export function SaveOfflineButton({
         }
         cache = await caches.open("pdf-cache");
       } catch (cause) {
-        console.error("Could not open the offline PDF cache.", {
+        console.error("Could not open the offline file cache.", {
           lessonId: lesson.id,
           error: cause instanceof Error ? cause.message : "Unknown cache error",
         });
       }
 
-      const cachedPdfUrls = cache
+      const cachedFiles: SavedOfflineFile[] = cache
         ? (
             await Promise.all(
-              pdfMaterials.map(async (material) => {
+              fileMaterials.map(async (material) => {
                 try {
-                  let sourceUrl = material.externalUrl;
-                  if (!sourceUrl) {
-                    if (!material.downloadable) {
-                      throw new Error("The PDF is not available to download.");
-                    }
-                    const result = await openLessonMaterial(material.id);
-                    if (!result.ok) throw new Error(result.error);
-                    sourceUrl = result.url;
-                  }
+                  const result = await openLessonMaterial(material.id);
+                  if (!result.ok) throw new Error(result.error);
 
-                  const response = await fetch(sourceUrl, {
+                  const response = await fetch(result.url, {
                     cache: "no-store",
                     credentials: "omit",
                   });
                   if (!response.ok) {
-                    throw new Error(`PDF request failed (${response.status}).`);
-                  }
-                  const contentType = response.headers
-                    .get("content-type")
-                    ?.split(";")[0]
-                    .trim()
-                    .toLowerCase();
-                  if (
-                    contentType &&
-                    ![
-                      "application/pdf",
-                      "application/octet-stream",
-                      "application/x-pdf",
-                      "binary/octet-stream",
-                    ].includes(contentType)
-                  ) {
-                    throw new Error("The response was not a PDF file.");
+                    throw new Error(`File request failed (${response.status}).`);
                   }
 
                   const cacheKey = `/__offline-pdf/${crypto.randomUUID()}`;
                   await cache.put(cacheKey, response.clone());
-                  return cacheKey;
+                  return {
+                    url: cacheKey,
+                    name: material.name?.trim() || result.name || "Saved file",
+                    kind: material.kind,
+                  };
                 } catch (cause) {
-                  console.error("Could not cache an offline lesson PDF.", {
+                  console.error("Could not cache an offline lesson file.", {
                     lessonId: lesson.id,
                     materialId: material.id,
                     error:
                       cause instanceof Error
                         ? cause.message
-                        : "Unknown PDF caching error",
+                        : "Unknown file caching error",
                   });
                   return null;
                 }
               }),
             )
-          ).filter((url): url is string => url !== null)
+          ).filter((file): file is SavedOfflineFile => file !== null)
         : [];
 
-      const failedPdfCount = pdfMaterials.length - cachedPdfUrls.length;
+      const failedFileCount = fileMaterials.length - cachedFiles.length;
       try {
-        await offlineDb.saved_lessons.update(
+        await db.saved_lessons.update(
           [currentTenantId, currentUserId, lesson.id],
-          { pdfUrls: cachedPdfUrls },
+          {
+            pdfUrls: cachedFiles
+              .filter((file) => file.kind === "pdf")
+              .map((file) => file.url),
+            files: cachedFiles,
+          },
         );
       } catch (cause) {
-        console.error("Could not save cached PDF references.", {
+        console.error("Could not save cached file references.", {
           lessonId: lesson.id,
           error:
             cause instanceof Error
@@ -206,27 +219,31 @@ export function SaveOfflineButton({
               : "Unknown IndexedDB error",
         });
         setPdfWarning(
-          "Lesson text is saved, but offline PDF links could not be recorded.",
+          "Lesson text is saved, but offline file links could not be recorded.",
         );
         return;
       }
-      if (failedPdfCount > 0) {
+      if (failedFileCount > 0) {
         setPdfWarning(
-          `Lesson text is saved, but ${failedPdfCount} PDF${failedPdfCount === 1 ? "" : "s"} could not be saved for offline use.`,
+          `Lesson text is saved, but ${failedFileCount} file${failedFileCount === 1 ? "" : "s"} could not be saved for offline use.`,
         );
       }
     } catch (cause) {
       if (lessonSaved) {
         setStatus("saved");
         setPdfWarning(
-          "Lesson text is saved, but PDF caching could not be completed.",
+          "Lesson text is saved, but file caching could not be completed.",
         );
       } else {
         setStatus("ready");
         setError(
-          cause instanceof Error
-            ? cause.message
-            : "The lesson could not be saved offline.",
+          cause instanceof Error &&
+            (cause.name === "UpgradeError" ||
+              cause.message.toLowerCase().includes("changing primary key"))
+            ? OFFLINE_CACHE_RESET_MESSAGE
+            : cause instanceof Error
+              ? cause.message
+              : "The lesson could not be saved offline.",
         );
       }
     }

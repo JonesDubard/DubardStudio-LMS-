@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AcademicSetupStepCard } from "@/components/admin/AcademicSetupStepCard";
 import { AcademicSubNav } from "@/components/admin/AcademicSubNav";
-import { SaveStructureButton } from "./_components/SaveStructureButton";
 import { AddClassButton } from "./classes/_components/AddClassButton";
 import { AddSubjectButton } from "./subjects/_components/AddSubjectButton";
 import { AddTermButton } from "./terms/_components/AddTermButton";
@@ -104,7 +103,7 @@ export default async function AdminAcademicPage() {
           Academic Setup
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Configure the academic structure for the school.
+          Configure the academic structure for the school. Changes are saved as you add or edit each item.
         </p>
       </header>
 
@@ -268,10 +267,6 @@ export default async function AdminAcademicPage() {
               </tbody>
             </table>
           </AcademicSetupStepCard>
-        </div>
-
-        <div className="flex justify-end">
-          <SaveStructureButton />
         </div>
       </div>
     </main>

@@ -1,4 +1,4 @@
--- Tests for 0043 (US-061a): the student's feed.
+-- Tests for 0043: the student's feed.
 -- Run on a database with 0001-0043 applied; rolled back at the end.
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0043_student_feed_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".

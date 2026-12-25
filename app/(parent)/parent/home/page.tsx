@@ -100,6 +100,39 @@ export default async function ParentHomePage({
 
             <section className="space-y-3">
               <h2 className="text-sm font-semibold tracking-tight text-ink">
+                Lesson activity
+              </h2>
+              {view.lessonActivity.length === 0 ? (
+                <p className="text-sm text-ink-secondary">
+                  No lesson activity yet. This list fills in when {view.selected.name} opens a
+                  published lesson.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {view.lessonActivity.map((item) => (
+                    <li key={`${item.lessonId}-${item.viewedAt}`}>
+                      <Link
+                        href={`/parent/lessons/${item.lessonId}?child=${encodeURIComponent(view.selected!.id)}`}
+                        className={`${surfaceCard} block p-4`}
+                      >
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+                          {item.className} · {item.subjectName}
+                        </p>
+                        <p className="mt-1 font-semibold tracking-tight text-ink">
+                          {item.title}
+                        </p>
+                        <p className="mt-1 text-xs text-ink-muted">
+                          Opened {new Date(item.viewedAt).toLocaleString()}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold tracking-tight text-ink">
                 Notices &amp; Due Dates
               </h2>
               {announcements.length === 0 ? (
@@ -134,7 +167,15 @@ export default async function ParentHomePage({
               )}
             </section>
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold tracking-tight text-ink">Recent grades</h2>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-sm font-semibold tracking-tight text-ink">Recent grades</h2>
+                <Link
+                  href={childHref("/parent/reports", view.selected.id)}
+                  className="text-sm font-semibold text-brand-primary hover:underline"
+                >
+                  Full report card →
+                </Link>
+              </div>
               {view.grades.length === 0 ? (
                 <EmptyState icon={Inbox} title="No released grades yet." />
               ) : (

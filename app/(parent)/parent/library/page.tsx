@@ -5,6 +5,7 @@ import { ChildSwitcher, NoLinkedChildren } from "@/components/parent/ChildSwitch
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ResourceGrid } from "@/components/student/ResourceGrid";
 import { previewResources } from "@/lib/library/resources";
+import { listChildLessonActivity } from "@/lib/lessons/views";
 import {
   getParentView,
   listParentPublishedLessons,
@@ -33,10 +34,16 @@ export default async function ParentLibraryPage({
   const { child, cursor } = await searchParams;
   const supabase = await createClient();
   const view = await getParentView(supabase, child);
-  const { lessons, nextCursor } = view.selected
-    ? await listParentPublishedLessons(supabase, view.selected.id, cursor || null)
-    : { lessons: [], nextCursor: null };
+  const [{ lessons, nextCursor }, activity] = view.selected
+    ? await Promise.all([
+      listParentPublishedLessons(supabase, view.selected.id, cursor || null),
+      listChildLessonActivity(supabase, view.selected.id, 50),
+    ])
+    : [{ lessons: [], nextCursor: null }, []];
   const childQuery = view.selected ? `child=${encodeURIComponent(view.selected.id)}` : "";
+  const viewedAtByLesson = new Map(
+    activity.map((item) => [item.lessonId, item.viewedAt]),
+  );
 
   const offlineHref = view.selected
     ? `/parent/offline?child=${encodeURIComponent(view.selected.id)}`
@@ -93,7 +100,9 @@ export default async function ParentLibraryPage({
                             {lesson.title}
                           </p>
                           <p className="mt-1 text-xs text-ink-muted">
-                            {formatPublished(lesson.publishedAt)}
+                            {viewedAtByLesson.get(lesson.id)
+                              ? `Opened ${new Date(viewedAtByLesson.get(lesson.id)!).toLocaleString()}`
+                              : "Not opened yet"}
                           </p>
                         </Link>
                       </li>

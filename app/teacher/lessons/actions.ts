@@ -483,8 +483,9 @@ async function uploadThroughHelper(
 }
 
 /**
- * Attaches a file to a lesson. The file goes through the upload function; the material is saved last and the
- * database gives it the next place in the lesson's order (sort_order).
+ * DEPRECATED: use requestUploadUrl + completeUpload signed flow
+ * (lib/uploads/browser-upload.ts). Kept for reference until verified.
+ * Do not call from client — file bytes must not go through Vercel.
  */
 export async function addLessonFile(
   lessonId: string,

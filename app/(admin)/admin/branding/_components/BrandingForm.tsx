@@ -9,7 +9,8 @@ import {
   DEFAULT_BRAND_SECONDARY,
   hexColorSchema,
 } from "@/lib/branding/colors";
-import { resetBranding, updateBranding, uploadSchoolLogo } from "../actions";
+import { uploadFileViaSignedUrl } from "@/lib/uploads/browser-upload";
+import { resetBranding, updateBranding } from "../actions";
 
 function pickerHex(value: string, fallback: string): string {
   const parsed = hexColorSchema.safeParse(value);
@@ -34,8 +35,11 @@ export function BrandingForm({
   const router = useRouter();
   const [primary, setPrimary] = useState(primaryColor);
   const [secondary, setSecondary] = useState(secondaryColor);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [headerFile, setHeaderFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
 
   const previewPrimary = hexColorSchema.safeParse(primary).success
     ? primary.trim()
@@ -44,34 +48,65 @@ export function BrandingForm({
     ? secondary.trim()
     : secondaryColor;
 
-  async function onLogo(kind: "logo" | "header", list: FileList | null) {
-    const file = list?.[0];
-    if (!file) return;
-    setError(null);
-    setPending(true);
-    const result = await uploadSchoolLogo(kind, file);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    router.refresh();
-  }
-
   async function onSave() {
     setError(null);
+    setStatus(null);
     setPending(true);
+
+    if (logoFile) {
+      setStatus("Uploading school logo…");
+      const uploaded = await uploadFileViaSignedUrl(
+        logoFile,
+        { kind: "school-logo", logoKind: "logo" },
+        (step) => {
+          if (step === "requesting") setStatus("Preparing school logo…");
+          else if (step === "uploading") setStatus("Uploading school logo…");
+          else if (step === "completing") setStatus("Saving school logo…");
+        },
+      );
+      if (!uploaded.ok) {
+        setPending(false);
+        setStatus(null);
+        setError(uploaded.error);
+        return;
+      }
+    }
+
+    if (headerFile) {
+      setStatus("Uploading header logo…");
+      const uploaded = await uploadFileViaSignedUrl(
+        headerFile,
+        { kind: "school-logo", logoKind: "header" },
+        (step) => {
+          if (step === "requesting") setStatus("Preparing header logo…");
+          else if (step === "uploading") setStatus("Uploading header logo…");
+          else if (step === "completing") setStatus("Saving header logo…");
+        },
+      );
+      if (!uploaded.ok) {
+        setPending(false);
+        setStatus(null);
+        setError(uploaded.error);
+        return;
+      }
+    }
+
+    setStatus("Saving colours…");
     const result = await updateBranding(primary, secondary);
     setPending(false);
+    setStatus(null);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    setLogoFile(null);
+    setHeaderFile(null);
     router.refresh();
   }
 
   async function onReset() {
     setError(null);
+    setStatus(null);
     setPending(true);
     const result = await resetBranding();
     setPending(false);
@@ -81,6 +116,8 @@ export function BrandingForm({
     }
     setPrimary(DEFAULT_BRAND_PRIMARY);
     setSecondary(DEFAULT_BRAND_SECONDARY);
+    setLogoFile(null);
+    setHeaderFile(null);
     router.refresh();
   }
 
@@ -94,7 +131,8 @@ export function BrandingForm({
             <div className="rounded-lg border border-dashed border-line-strong bg-surface-muted p-6">
               <p className="font-medium text-ink">Upload School Logo</p>
               <p className="mt-1 text-sm text-ink-secondary">
-                JPEG, PNG, or WebP. 10 MB maximum. Used when no header logo is set.
+                JPEG, PNG, or WebP. Under 10 MB. Used when no header logo is set.
+                Upload applies when you save branding.
               </p>
               <input
                 id="school-logo"
@@ -103,10 +141,14 @@ export function BrandingForm({
                 disabled={pending}
                 className="mt-3 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
                 onChange={(event) => {
-                  void onLogo("logo", event.target.files);
-                  event.target.value = "";
+                  setLogoFile(event.target.files?.[0] ?? null);
                 }}
               />
+              {logoFile ? (
+                <p className="mt-2 text-sm text-ink-secondary">
+                  Selected: {logoFile.name}
+                </p>
+              ) : null}
             </div>
           </FormField>
 
@@ -114,7 +156,8 @@ export function BrandingForm({
             <div className="rounded-lg border border-dashed border-line-strong bg-surface-muted p-6">
               <p className="font-medium text-ink">Upload Header Logo</p>
               <p className="mt-1 text-sm text-ink-secondary">
-                Shown in the sidebar. JPEG, PNG, or WebP. 10 MB maximum.
+                Shown in the sidebar. JPEG, PNG, or WebP. Under 10 MB.
+                Upload applies when you save branding.
               </p>
               <input
                 id="header-logo"
@@ -123,10 +166,14 @@ export function BrandingForm({
                 disabled={pending}
                 className="mt-3 block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
                 onChange={(event) => {
-                  void onLogo("header", event.target.files);
-                  event.target.value = "";
+                  setHeaderFile(event.target.files?.[0] ?? null);
                 }}
               />
+              {headerFile ? (
+                <p className="mt-2 text-sm text-ink-secondary">
+                  Selected: {headerFile.name}
+                </p>
+              ) : null}
             </div>
           </FormField>
 
@@ -190,11 +237,16 @@ export function BrandingForm({
             {error}
           </p>
         ) : null}
+        {status ? (
+          <p role="status" className="mt-4 text-sm text-ink-secondary">
+            {status}
+          </p>
+        ) : null}
 
         <div className="mt-8 flex justify-between border-t border-line pt-5">
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => void onReset()}
             disabled={pending}
             className="border border-line bg-surface-muted px-5 py-3 disabled:opacity-60"
           >
@@ -202,11 +254,11 @@ export function BrandingForm({
           </button>
           <button
             type="button"
-            onClick={onSave}
+            onClick={() => void onSave()}
             disabled={pending}
             className="border border-brand-primary bg-brand-primary px-5 py-3 text-white disabled:opacity-60"
           >
-            {pending ? "Saving..." : "Save Branding"}
+            {pending ? status ?? "Saving..." : "Save Branding"}
           </button>
         </div>
       </section>

@@ -178,7 +178,11 @@ export function ReportCardsClient({
       ) : null}
 
       {report ? (
-        <Modal title="Student report card" onClose={() => setReport(null)}>
+        <Modal
+          title="Student report card"
+          printFriendly
+          onClose={() => setReport(null)}
+        >
           <ReportCardPrintView
             report={report}
             schoolName={schoolName}
@@ -197,27 +201,24 @@ export function ReportCardsClient({
 
       <style>{`
         @media print {
-          body * {
-            visibility: hidden !important;
+          html, body {
+            background: white !important;
+            overflow: visible !important;
+            height: auto !important;
           }
-          .report-print-root,
-          .report-print-root * {
-            visibility: visible !important;
+          body *:not(:has(.report-print-root)):not(.report-print-root):not(.report-print-root *) {
+            display: none !important;
           }
           .report-print-root {
-            position: absolute;
-            left: 0;
-            top: 0;
+            display: block !important;
+            position: static !important;
+            left: auto;
+            top: auto;
             width: 100%;
+            max-height: none !important;
+            overflow: visible !important;
             padding: 24px;
             background: white;
-          }
-          aside,
-          nav,
-          [aria-label="School Admin"],
-          [aria-label="Teacher"],
-          .print\\:hidden {
-            display: none !important;
           }
         }
       `}</style>

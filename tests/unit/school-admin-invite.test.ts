@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sendInvite, type Rpc } from "../../lib/invitations/sendInvite";
 import type { EmailSender } from "../../lib/email/resend";
-import { inviteSchoolAdmin, resendSchoolAdminInvite } from "../../lib/invitations/schoolAdminInvite";
+import { inviteFirstSchoolAdmin, inviteSchoolAdmin, resendSchoolAdminInvite } from "../../lib/invitations/schoolAdminInvite";
 
 const SCHOOL_A = "a0000000-0000-4000-8000-000000000000";
 const SCHOOL_B = "b0000000-0000-4000-8000-000000000000";
@@ -102,11 +102,46 @@ function deps(f: ReturnType<typeof fakeDb>, send: EmailSender) {
   return {
     db: f.db,
     read: f.read,
+    audit: {
+      from(table: "audit_log") {
+        return {
+          insert: async (row: Row) => {
+            f.tables[table].push(row);
+            return { error: null };
+          },
+        };
+      },
+    },
     send,
     newToken: () => `admin-token-${String(++tok).padStart(4, "0")}-padding-xx`,
     acceptUrl: (t: string, sub?: string | null) => `https://${sub}.test/invite/${t}`,
   };
 }
+
+describe("inviteFirstSchoolAdmin", () => {
+  it("creates the first School Admin invite through the audited Platform Admin function", async () => {
+    const f = fakeDb();
+    const mail = fakeMail();
+    const r = await inviteFirstSchoolAdmin(
+      {
+        id: SCHOOL_A,
+        name: "School A",
+        contact_email: "First.Admin@School-A.test",
+        contact_name: "First Admin",
+        subdomain: "school-a",
+      },
+      deps(f, mail.send),
+      PA,
+    );
+    expect(r).toMatchObject({ ok: true, sent: true, reused: false });
+    expect(f.calls[0].fn).toBe("create_school_admin_invitation");
+    expect(f.calls[0].args).toMatchObject({ p_tenant_id: SCHOOL_A, p_actor_id: PA });
+    expect(f.tables.audit_log).toEqual([
+      { actor_id: PA, tenant_id: SCHOOL_A, action: "invite.create", resource_id: f.tables.invitations[0].id },
+    ]);
+    expect(mail.sent[0].to).toBe("first.admin@school-a.test");
+  });
+});
 
 describe("inviteSchoolAdmin (US-036)", () => {
   it("a Platform Admin invites a School Admin: one invitation in that school, one email, one audit row", async () => {
@@ -213,11 +248,18 @@ describe("resendSchoolAdminInvite with an invitation id (US-036)", () => {
     const id = second.ok ? second.invitationId : "";
     const oldHash = f.tables.invitations[1].token_hash;
 
-    const r = await resendSchoolAdminInvite(SCHOOL_A, deps(f, mail.send), id);
+    const r = await resendSchoolAdminInvite(SCHOOL_A, deps(f, mail.send), id, PA);
     expect(r).toMatchObject({ ok: true, sent: true, reused: true, invitationId: id });
     expect(f.tables.invitations).toHaveLength(2);
     expect(f.tables.invitations[1].token_hash).not.toBe(oldHash);
     expect(mail.sent.at(-1)?.to).toBe("two@example.test");
+    expect(f.calls.at(-2)?.fn).toBe("upsert_invitation");
+    expect(f.tables.audit_log.at(-1)).toMatchObject({
+      actor_id: PA,
+      tenant_id: SCHOOL_A,
+      action: "invite.resend",
+      resource_id: id,
+    });
   });
 
   it("another school's invitation id is not found", async () => {

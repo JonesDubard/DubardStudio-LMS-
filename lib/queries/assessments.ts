@@ -724,7 +724,12 @@ function safeFileName(name: string): string {
   return cleaned.slice(0, 80) || "file";
 }
 
-async function storeStudentFile(
+/**
+ * DEPRECATED: use requestUploadUrl + completeUpload signed flow
+ * (lib/uploads/browser-upload.ts). Kept for reference until verified.
+ * Do not call from client — file bytes must not go through Vercel.
+ */
+export async function storeStudentFile(
   supabase: SupabaseClient,
   tenantId: string,
   userId: string,
@@ -764,24 +769,39 @@ async function storeStudentFile(
   return { fileId };
 }
 
+/** Hand in text and/or an already-uploaded file id from the signed-URL flow. */
 export async function submitAssignment(
   assessmentId: string,
   text: string,
-  file?: File | null,
+  fileId?: string | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const answer = text.trim();
-  const attachment = file && file.size > 0 ? file : null;
-  if (!answer && !attachment) return fail("Write an answer or attach a file before handing in.");
+  const attachedFileId =
+    typeof fileId === "string" && fileId.trim() !== "" ? fileId.trim() : null;
+  if (!answer && !attachedFileId) {
+    return fail("Write an answer or attach a file before handing in.");
+  }
 
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if ("ok" in session) return session;
 
-  let fileId: string | null = null;
-  if (attachment) {
-    const stored = await storeStudentFile(supabase, session.tenantId, session.userId, attachment);
-    if ("ok" in stored) return stored;
-    fileId = stored.fileId;
+  if (attachedFileId) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        attachedFileId,
+      )
+    ) {
+      return fail("That file is not available.");
+    }
+    const owned = await supabase
+      .from("files")
+      .select("id")
+      .eq("id", attachedFileId)
+      .eq("uploaded_by", session.userId)
+      .maybeSingle<{ id: string }>();
+    if (owned.error) return fail(dbMessage(owned.error));
+    if (!owned.data) return fail("That file is not available.");
   }
 
   const existing = await supabase
@@ -793,10 +813,10 @@ export async function submitAssignment(
   if (existing.error) return fail(dbMessage(existing.error));
 
   if (existing.data) {
-    if (!fileId) return fail("You already handed this in.");
+    if (!attachedFileId) return fail("You already handed this in.");
     const updated = await supabase
       .from("submissions")
-      .update({ file_id: fileId })
+      .update({ file_id: attachedFileId })
       .eq("id", existing.data.id)
       .select("id")
       .returns<{ id: string }[]>();
@@ -812,7 +832,7 @@ export async function submitAssignment(
         assessment_id: assessmentId,
         student_id: session.userId,
         text_content: answer || null,
-        file_id: fileId,
+        file_id: attachedFileId,
       })
       .select("id")
       .returns<{ id: string }[]>();

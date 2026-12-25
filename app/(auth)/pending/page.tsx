@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthError } from "@/components/auth/AuthField";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { homePathFromAccessToken } from "@/lib/auth/home-path";
+import { sessionIsActivated } from "@/lib/auth/session-ready";
 import { readShellBrand } from "@/lib/branding/shell";
 import { createClient } from "@/lib/supabase/server";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
@@ -19,7 +20,7 @@ async function pendingKindForUser(): Promise<{
   const token = sessionData.session?.access_token;
   if (token) {
     const claims = readAccessTokenClaims(token);
-    if (claims.tenantId && claims.app_roles.length > 0) {
+    if (sessionIsActivated(claims)) {
       redirect(homePathFromAccessToken(token));
     }
   }

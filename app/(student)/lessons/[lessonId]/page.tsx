@@ -10,6 +10,7 @@ import {
   getLessonDetails,
   getStudentLessonAssessments,
 } from "@/lib/queries/student";
+import { recordStudentLessonView } from "@/lib/lessons/views";
 import { createClient } from "@/lib/supabase/server";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
@@ -52,6 +53,7 @@ export default async function LessonPage({
   const supabase = await createClient();
   const lesson = await getLessonDetails(supabase, lessonId);
   if (!lesson) notFound();
+  await recordStudentLessonView(supabase, lessonId);
   const assessments = await getStudentLessonAssessments(supabase, lessonId);
 
   const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] =
