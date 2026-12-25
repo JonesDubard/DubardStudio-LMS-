@@ -1,20 +1,5 @@
 -- 0047: who may open a lesson material's file, decided in one place.
 --
---   lesson_material_file(p_material_id)
---     { "material_id", "name", "size_bytes", "mime_type", "storage_path" }
---     The app then signs a short-lived link for storage_path with the caller's own client, so the
---     storage rules (0009) are checked a second time when the link is made.
---
--- Who gets the file (each must still be an active member of the school in their token, checked in
--- the database because a removed member's token can last up to an hour):
---   school admin   any material of the school
---   teacher        materials of lessons in courses they are assigned to; a draft only if they wrote it
---                  (the same rule as the lesson_materials table, 0008)
---   student        materials of published lessons in their own classes (student_course_ids(), 0008)
---   parent         materials of published lessons in their children's classes (child_course_ids(), 0008)
--- Everyone else, a material with no file (a video link), a file blocked by the virus scan, and a
--- material that does not exist all get the same answer: not_found. So ids reveal nothing.
---
 -- The course helpers the table and storage rules use (student_course_ids(), my_child_ids() and so
 -- child_course_ids(), teacher_course_ids(), all from 0008) now also require an active membership, so a
 -- removed member's token that is still valid can no longer read lesson files or their storage paths
@@ -22,13 +7,11 @@
 -- Still open (not lesson files, all of the school): the School Admin table rules check only the token,
 -- so a removed School Admin keeps admin reads until their token expires (at most an hour).
 --
--- Migration number: 0044 and 0045 are taken by open PRs (#181, #178), 0046 by US-062.
 -- Safe to re-run. Needs 0008 and 0009.
 
 BEGIN;
 
 -- Is this person an active member of the school with this role, with an active profile?
--- (assert_active_teacher() and assert_active_student() check the same, and raise instead.)
 CREATE OR REPLACE FUNCTION public.is_active_member(p_tenant uuid, p_uid uuid, p_role text)
 RETURNS boolean
 LANGUAGE sql

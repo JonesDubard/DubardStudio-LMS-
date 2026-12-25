@@ -11,7 +11,7 @@ import {
   listParentPublishedLessons,
 } from "@/lib/queries/parent";
 import { createClient } from "@/lib/supabase/server";
-import { buttonSecondary, surfaceCard } from "@/lib/ui/styles";
+import { buttonPrimary, buttonSecondary, surfaceCard } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Parent Library",
@@ -29,17 +29,18 @@ function formatPublished(value: string | null): string {
 export default async function ParentLibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ child?: string }>;
+  searchParams: Promise<{ child?: string; cursor?: string }>;
 }) {
-  const { child } = await searchParams;
+  const { child, cursor } = await searchParams;
   const supabase = await createClient();
   const view = await getParentView(supabase, child);
-  const [lessons, activity] = view.selected
+  const [{ lessons, nextCursor }, activity] = view.selected
     ? await Promise.all([
-        listParentPublishedLessons(supabase, view.selected.id),
-        listChildLessonActivity(supabase, view.selected.id, 50),
-      ])
-    : [[], []];
+      listParentPublishedLessons(supabase, view.selected.id, cursor || null),
+      listChildLessonActivity(supabase, view.selected.id, 50),
+    ])
+    : [{ lessons: [], nextCursor: null }, []];
+  const childQuery = view.selected ? `child=${encodeURIComponent(view.selected.id)}` : "";
   const viewedAtByLesson = new Map(
     activity.map((item) => [item.lessonId, item.viewedAt]),
   );
@@ -109,6 +110,26 @@ export default async function ParentLibraryPage({
                   })}
                 </ul>
               )}
+              {nextCursor || cursor ? (
+                <nav className="flex flex-wrap gap-3" aria-label="More lessons">
+                  {nextCursor ? (
+                    <Link
+                      href={`/parent/library?${childQuery}&cursor=${encodeURIComponent(nextCursor)}`}
+                      className={`${buttonPrimary} w-full sm:w-auto`}
+                    >
+                      Older lessons
+                    </Link>
+                  ) : null}
+                  {cursor ? (
+                    <Link
+                      href={`/parent/library?${childQuery}`}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-secondary underline-offset-4 hover:underline"
+                    >
+                      Back to latest
+                    </Link>
+                  ) : null}
+                </nav>
+              ) : null}
             </section>
 
             <section className="space-y-1">
