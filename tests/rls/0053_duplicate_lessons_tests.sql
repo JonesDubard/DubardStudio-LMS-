@@ -1,6 +1,6 @@
--- Tests for 0052 (US-052): a teacher copies a lesson, with its materials, into another term as a draft.
--- Run on a database with 0001-0052 applied; rolled back at the end.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0052_duplicate_lessons_tests.sql
+-- Tests for 0053 (US-052): a teacher copies a lesson, with its materials, into another term as a draft.
+-- Run on a database with 0001-0053 applied; rolled back at the end.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0053_duplicate_lessons_tests.sql
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
 -- What is checked, by task:
@@ -555,5 +555,5 @@ SELECT rls_test.is('anon cannot run duplicate_lesson', has_function_privilege('a
 SELECT rls_test.is('signed-in users can run duplicate_lesson', has_function_privilege('authenticated', 'public.duplicate_lesson(uuid, uuid, uuid)', 'EXECUTE')::text, 'true');
 SELECT rls_test.is('duplicate_lesson is a definer function with an empty search path', (SELECT (p.prosecdef AND 'search_path=""' = ANY (p.proconfig))::text FROM pg_proc p WHERE p.oid = 'public.duplicate_lesson(uuid, uuid, uuid)'::regprocedure), 'true');
 
-\echo 0052 duplicate lesson tests passed
+\echo 0053 duplicate lesson tests passed
 ROLLBACK;
