@@ -104,7 +104,7 @@ CREATE FUNCTION rls_test.names(answer jsonb, list text DEFAULT 'items') RETURNS 
   LEFT JOIN rls_test.ids i ON i.id = (e.x ->> 'id')::uuid
 $$;
 
--- Walk every page of one list for one child: "<pages>:<rows>:<distinct rows>".
+-- Run a write as the current caller: "refused", or the number of rows it changed.
 CREATE FUNCTION rls_test.write(stmt text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   n integer;
