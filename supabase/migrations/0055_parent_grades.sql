@@ -2,8 +2,8 @@
 --
 --   released_grades_for(tenant, student, size, after_t, after_id)   internal: one page of a student's
 --                                       released grades, newest release first. Shared on purpose:
---                                       the student's own grades (US-073) and a School Admin's view of
---                                       one student (US-040.3) can call it after their own checks.
+--                                       the student's own grades and a School Admin's view of
+--                                       one student can call it after their own checks.
 --   parent_child_grades(child, page_size, cursor)   what the app calls.
 --
 -- Who may call: an active parent of the school in their token (assert_active_parent(), 0054).

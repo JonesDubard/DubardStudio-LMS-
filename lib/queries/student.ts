@@ -1,8 +1,3 @@
-/**
- * Student feed and lesson reads.
- * RLS applies the JWT tenant and the student's enrollments.
- * Do not filter student_id or tenant_id here.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type QueryError = { message: string };
@@ -213,10 +208,6 @@ async function studentDisplayName(supabase: SupabaseClient): Promise<string> {
   return result.data?.full_name ?? "";
 }
 
-/**
- * Courses for the signed-in student's active enrollments.
- * RLS already limits enrollments to that student and courses to the tenant.
- */
 async function enrolledCourses(
   supabase: SupabaseClient,
 ): Promise<{ enrolled: boolean; courses: EnrolledCourse[] }> {
@@ -976,10 +967,6 @@ export function groupStudentGrades(rows: StudentGradeRow[]): StudentGradeGroup[]
 
 export const STUDENT_GRADES_PAGE_SIZE = 20;
 
-/**
- * The signed-in student's released grades (0056 student_my_grades), newest first, a page at a time,
- * grouped by class and subject. A stale or edited ?cursor= falls back to the first page.
- */
 export async function getStudentGradeGroups(
   supabase: SupabaseClient,
   cursor: string | null = null,

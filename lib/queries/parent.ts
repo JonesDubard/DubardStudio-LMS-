@@ -1,9 +1,3 @@
-/**
- * Parent reads. Children, their work and their lessons come from the 0054 database functions
- * (parent_children_list, parent_child_work, parent_child_lessons), and released grades from 0055
- * (parent_child_grades). They check that the caller is an active parent of the school and that the
- * child is theirs. Do not filter tenant_id here.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getChildTermAttendance } from "@/lib/queries/attendance";
 import {
@@ -53,7 +47,6 @@ export type ParentView = {
   selected: ParentChild | null;
   upcoming: ParentAssignment[];
   overdue: ParentAssignment[];
-  /** Cursor for the next page of each list, or null on the last page. */
   upcomingNext: string | null;
   overdueNext: string | null;
   grades: ParentGrade[];

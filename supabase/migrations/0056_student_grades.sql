@@ -1,4 +1,4 @@
--- 0056: a student sees their own released grades and teacher feedback (US-073), read-only.
+-- 0056: a student sees their own released grades and teacher feedback, read-only.
 --
 --   student_my_grades(page_size, cursor)   what the app calls. One page of the caller's own released
 --                                          grades, newest release first, with the assessment, score,
@@ -7,7 +7,7 @@
 -- Who may call: an active student of the school in their token (assert_active_student(), 0043).
 -- Whose grades: only the caller's own (auth.uid()). There is no student id argument, so there is no
 -- way to ask for someone else's.
--- Which grades: the same rule as the parent view, from the shared query released_grades_for() (0055):
+-- Which grades: the same rule as the parent view, from the shared query released_grades_for():
 -- released only, with a score, feedback or both.
 -- Paging (NF-13): clamp_page_size() (default 20, at most 100). The cursor reuses the 0054 cursor
 -- helpers with its own tag ("student_grades"), tied to the caller, so a parent's or another list's
