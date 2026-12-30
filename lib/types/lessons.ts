@@ -38,6 +38,7 @@ export type LessonListItem = {
   id: string;
   title: string;
   status: LessonStatus;
+  course_id: string;
   course_name: string | null;
   class_name: string;
   subject_name: string;

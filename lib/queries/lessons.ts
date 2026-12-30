@@ -1,4 +1,3 @@
-
 /**
  * Teacher lesson reads. RLS applies the JWT tenant_id. Do not filter tenant_id here.
  * Assigned courses come from teacher_assignments.
@@ -314,6 +313,7 @@ export async function getTeacherLessons(
       id: row.id,
       title: row.title,
       status: lessonStatus(row.status),
+      course_id: row.course_id,
       course_name: course.name,
       class_name: course.class_name,
       subject_name: course.subject_name,

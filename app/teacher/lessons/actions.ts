@@ -2,7 +2,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { firstZodMessage, type ActionResult } from "@/lib/academic/schema";
 import {
@@ -11,6 +10,7 @@ import {
   type CreateLessonInput,
   type LessonContentInput,
 } from "@/lib/lessons/schema";
+import { copyArguments, copyDbMessage, fileRemovalOutcome, type CopyTarget } from "@/lib/lessons/copy";
 import { checkVideoLink } from "@/lib/lessons/video-link";
 import {
   checkMaterialFile,
@@ -29,7 +29,7 @@ function fail(error: string): { ok: false; error: string } {
 }
 
 function dbMessage(error: DbError): string {
-  const known = materialDbMessage(error);
+  const known = materialDbMessage(error) ?? copyDbMessage(error);
   if (known) return known;
   if (error.code === "23503") {
     return "The lesson was not saved. Check the course and try again.";
@@ -43,23 +43,33 @@ function dbMessage(error: DbError): string {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Deletes the file rows and then their stored objects. Copies of a lesson share files (US-052.2), so each file is
+ * deleted on its own: if another material still uses it the database refuses (23503) and the file is kept, and an
+ * object is only removed from storage when its row was really deleted.
+ */
 async function removeStoredFiles(
   supabase: SupabaseClient,
   fileIds: string[],
 ): Promise<{ ok: false; error: string } | null> {
   const uniqueIds = [...new Set(fileIds.filter(Boolean))];
-  if (uniqueIds.length === 0) return null;
+  const paths: string[] = [];
 
-  const files = await supabase
-    .from("files")
-    .select("id, storage_path")
-    .in("id", uniqueIds)
-    .returns<{ id: string; storage_path: string }[]>();
-  if (files.error) return fail(dbMessage(files.error));
-
-  const paths = (files.data ?? []).map((row) => row.storage_path);
-  const deleted = await supabase.from("files").delete().in("id", uniqueIds);
-  if (deleted.error) return fail(dbMessage(deleted.error));
+  for (const id of uniqueIds) {
+    const result = await supabase
+      .from("files")
+      .delete()
+      .eq("id", id)
+      .select("storage_path")
+      .returns<{ storage_path: string }[]>();
+    const outcome = fileRemovalOutcome({
+      deleted: result.data,
+      errorCode: result.error?.code,
+      errorMessage: result.error?.message,
+    });
+    if (outcome.kind === "error") return fail(outcome.message);
+    if (outcome.kind === "remove") paths.push(outcome.path);
+  }
 
   if (paths.length > 0) {
     const removed = await supabase.storage.from("tenant-files").remove(paths);
@@ -211,215 +221,43 @@ export async function updateLesson(
   return { ok: true };
 }
 
-const courseIdSchema = z.string().uuid("Choose a course.");
-
 export type DuplicateLessonResult =
-  | { ok: true; lessonId: string }
+  | { ok: true; lessonId: string; courseId: string; materialsCopied: number }
   | { ok: false; error: string };
 
 /**
- * Copies a lesson the teacher can read into one of their courses as a draft.
- * Materials are copied. Assessments are not.
+ * Copies a lesson into another term (or one of the teacher's courses) as a new draft (US-052).
+ * The database does it in one step: it checks the caller's role and school, that they can read the original and
+ * are assigned to the target course, copies the materials (same files, no file is copied) and records
+ * copied_from_lesson_id. Assessments are not copied.
+ * `target` is { termId } (the course of the same class and subject in that term), { courseId }, or a course id.
  */
-function sanitizeCopiedFileName(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
-  return cleaned.slice(0, 80) || "file";
-}
-
 export async function duplicateLesson(
   lessonId: string,
-  courseId: string,
+  target: string | CopyTarget,
 ): Promise<DuplicateLessonResult> {
-  const parsedCourse = courseIdSchema.safeParse(courseId);
-  if (!parsedCourse.success) return fail(firstZodMessage(parsedCourse.error));
+  if (!UUID_PATTERN.test(lessonId)) return fail("The lesson was not found.");
+  const id = typeof target === "string" ? target : "termId" in target ? target.termId : target.courseId;
+  if (!UUID_PATTERN.test(id)) return fail("Choose the term to copy the lesson into.");
 
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if (isSessionFailure(session)) return session;
 
-  const lesson = await getLessonById(supabase, lessonId);
-  if (!lesson) return fail("The lesson was not found.");
+  const { data, error } = await supabase.rpc("duplicate_lesson", copyArguments(lessonId, target));
+  if (error) return fail(dbMessage(error));
 
-  const courses = await getTeacherCourses(supabase);
-  const sourceOwned = courses.some((course) => course.id === lesson.course_id);
-  const destination = courses.find((course) => course.id === parsedCourse.data);
-  if (!sourceOwned || !destination) {
-    return fail("Choose a course you are assigned to.");
-  }
+  const answer = data as { lesson_id?: string; course_id?: string; materials_copied?: number } | null;
+  if (!answer?.lesson_id || !answer.course_id) return fail("The lesson was not copied.");
 
-  const { data: created, error: createError } = await supabase
-    .from("lessons")
-    .insert({
-      tenant_id: session.tenantId,
-      course_id: destination.id,
-      title: lesson.title,
-      description: lesson.description,
-      status: "draft",
-      created_by: session.userId,
-    })
-    .select("id")
-    .returns<{ id: string }[]>();
-
-  const rejected = wroteRows(created, createError, "The lesson was not copied.");
-  if (rejected || !created?.[0]) return rejected ?? fail("The lesson was not copied.");
-  const newLessonId = created[0].id;
-  const copiedFileIds: string[] = [];
-
-  async function rollbackDuplicate(message: string): Promise<{ ok: false; error: string }> {
-    await supabase.from("lesson_materials").delete().eq("lesson_id", newLessonId);
-    await removeStoredFiles(supabase, copiedFileIds);
-    await supabase.from("lessons").delete().eq("id", newLessonId);
-    return fail(message);
-  }
-
-  const materialResult = await supabase
-    .from("lesson_materials")
-    .select("kind, file_id, external_url, sort_order")
-    .eq("lesson_id", lesson.id)
-    .returns<
-      {
-        kind: string;
-        file_id: string | null;
-        external_url: string | null;
-        sort_order: number;
-      }[]
-    >();
-  if (materialResult.error) {
-    return rollbackDuplicate(materialResult.error.message);
-  }
-
-  const materials = materialResult.data ?? [];
-  if (materials.length === 0) {
-    revalidateLessons(newLessonId);
-    revalidatePath(`/teacher/lessons/${lesson.id}/reuse`);
-    return { ok: true, lessonId: newLessonId };
-  }
-
-  const fileIds = materials
-    .map((material) => material.file_id)
-    .filter((id): id is string => Boolean(id));
-  const filesById = new Map<
-    string,
-    {
-      id: string;
-      storage_path: string;
-      original_name: string;
-      mime_type: string;
-      size_bytes: number;
-      scan_status: string;
-    }
-  >();
-
-  if (fileIds.length > 0) {
-    const filesResult = await supabase
-      .from("files")
-      .select("id, storage_path, original_name, mime_type, size_bytes, scan_status")
-      .in("id", fileIds)
-      .returns<
-        {
-          id: string;
-          storage_path: string;
-          original_name: string;
-          mime_type: string;
-          size_bytes: number;
-          scan_status: string;
-        }[]
-      >();
-    if (filesResult.error) {
-      return rollbackDuplicate(dbMessage(filesResult.error));
-    }
-    for (const row of filesResult.data ?? []) {
-      filesById.set(row.id, row);
-    }
-  }
-
-  const materialRows: {
-    tenant_id: string;
-    lesson_id: string;
-    kind: string;
-    file_id: string | null;
-    external_url: string | null;
-    sort_order: number;
-  }[] = [];
-
-  for (const material of materials) {
-    if (!material.file_id) {
-      materialRows.push({
-        tenant_id: session.tenantId,
-        lesson_id: newLessonId,
-        kind: material.kind,
-        file_id: null,
-        external_url: material.external_url,
-        sort_order: material.sort_order,
-      });
-      continue;
-    }
-
-    const original = filesById.get(material.file_id);
-    if (!original) {
-      return rollbackDuplicate("A lesson file could not be copied.");
-    }
-
-    const newFileId = crypto.randomUUID();
-    const storagePath = `${session.tenantId.toLowerCase()}/materials/${newFileId.toLowerCase()}/${sanitizeCopiedFileName(original.original_name)}`;
-
-    const copied = await supabase.storage
-      .from("tenant-files")
-      .copy(original.storage_path, storagePath);
-    if (copied.error) {
-      return rollbackDuplicate(
-        `The lesson materials were not copied: ${copied.error.message}`,
-      );
-    }
-
-    const inserted = await supabase
-      .from("files")
-      .insert({
-        id: newFileId,
-        tenant_id: session.tenantId,
-        storage_path: storagePath,
-        original_name: original.original_name,
-        mime_type: original.mime_type,
-        size_bytes: original.size_bytes,
-        scan_status: original.scan_status,
-        uploaded_by: session.userId,
-      })
-      .select("id")
-      .returns<{ id: string }[]>();
-    if (inserted.error || !inserted.data?.[0]) {
-      await supabase.storage.from("tenant-files").remove([storagePath]);
-      return rollbackDuplicate(
-        inserted.error
-          ? dbMessage(inserted.error)
-          : "The lesson materials were not copied.",
-      );
-    }
-
-    copiedFileIds.push(newFileId);
-    materialRows.push({
-      tenant_id: session.tenantId,
-      lesson_id: newLessonId,
-      kind: material.kind,
-      file_id: newFileId,
-      external_url: null,
-      sort_order: material.sort_order,
-    });
-  }
-
-  const { data: copiedMaterials, error: copyError } = await supabase
-    .from("lesson_materials")
-    .insert(materialRows)
-    .select("id")
-    .returns<{ id: string }[]>();
-  if (copyError || !copiedMaterials || copiedMaterials.length !== materialRows.length) {
-    return rollbackDuplicate(
-      copyError ? dbMessage(copyError) : "The lesson materials were not copied.",
-    );
-  }
-
-  revalidateLessons(newLessonId);
-  revalidatePath(`/teacher/lessons/${lesson.id}/reuse`);
-  return { ok: true, lessonId: newLessonId };
+  revalidateLessons(answer.lesson_id);
+  revalidatePath(`/teacher/lessons/${lessonId}/reuse`);
+  return {
+    ok: true,
+    lessonId: answer.lesson_id,
+    courseId: answer.course_id,
+    materialsCopied: answer.materials_copied ?? 0,
+  };
 }
 
 async function assignedLesson(
