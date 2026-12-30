@@ -1,22 +1,11 @@
 -- 0046: a student browses their classes, subjects and courses, and the published lessons
 -- of a course, to find older lessons.
 --
---   student_courses(p_page_size, p_cursor)
---     { "courses": [ {course_id, course_name, class_id, class_name, subject_id, subject_name,
---                     term_id, term_name, term_start, year_name, lesson_count} ],
---       "paging": {page_size, next_cursor} }
---     Paged by course id, which never changes, so renaming a class or subject between two pages
---     can't skip or repeat a course. The app sorts by class, subject and term after reading.
-
---     In the teacher's order (sort_order, then id). A course that is not the student's answers
---     not_found, the same as a course that does not exist, so ids of other classes reveal nothing.
---
 -- Who may call them: an active student of the school in their token (assert_active_student(), 0043).
 -- Which courses: student_course_ids() (0008), the rule the table policies use: active enrollments,
 -- in the school of the token, courses whose term is in the enrollment's academic year.
 -- Lessons: published only. Lists are paged with clamp_page_size() (0021): default 20, at most 100.
 --
--- Migration number: 0044 and 0045 are taken by open PRs (#181, #178). Safe to re-run. Needs 0043.
 
 BEGIN;
 

@@ -1,45 +1,8 @@
--- 0045: a teacher opens a class and drills into its students, subjects and courses (US-044).
---   1. my_classes()          the classes the caller is assigned to, with counts, paged (NF-13)
+-- 0045: a teacher opens a class and drills into its students, subjects and courses.
+--   1. my_classes()          the classes the caller is assigned to, with counts, paged
 --   2. my_class()            one of those classes: the subjects the caller teaches in it and their courses
---   3. my_class_students()   the students of one of those classes, paged (NF-13)
+--   3. my_class_students()   the students of one of those classes, paged 
 --
--- Why functions and not plain table queries: years, terms, classes, subjects, class links and courses
--- are readable by every member of a school (0005), so row-level security alone would show a teacher
--- every class. These functions return only what is tied to the caller's own teacher_assignments, and
--- they check on every call that the caller is still an active teacher of the school in their token.
---
--- What "mine" means
---   class     a class where the caller is assigned to teach at least one subject (teacher_assignments)
---   subjects  only the subjects the caller teaches in that class (where they can publish)
---   courses   only the courses of those subjects
---   students  everyone actively enrolled in the class, whichever subject the caller teaches
---
--- Which academic year
---   Every function takes an optional p_year_id. Without it, the school's current academic year is used.
---   Courses are the ones whose term belongs to that year; students are the active enrolments of that year.
---   A school with no current year (and no p_year_id) shows its classes, with no courses and no students.
---
--- Answers (one JSON object each; ids are uuids, "year" is null when there is no year):
---   my_classes(p_year_id, p_page_size, p_cursor)
---     { "year": {id, name} | null,
---       "classes": [ {id, name, grade_level, created_at, subject_count, course_count, student_count} ],
---       "paging": {page_size, next_cursor} }          newest class first, then by id (NF-13)
---   my_class(p_class_id, p_year_id)
---     { "year": {id, name} | null, "class": {id, name, grade_level}, "student_count": n,
---       "subjects": [ {class_subject_id, subject_id, subject_name, role} ],
---       "courses":  [ {course_id, course_name, status, class_subject_id, subject_name,
---                      term_id, term_name, term_start, term_is_current} ] }
---       subjects and courses are small lists, capped at 100 each
---   my_class_students(p_class_id, p_year_id, p_page_size, p_cursor)
---     { "year": {id, name} | null,
---       "students": [ {id, full_name, email, student_number, enrolled_at} ],
---       "paging": {page_size, next_cursor} }          most recently enrolled first, then by id
--- Page size: default 20, never more than 100 (clamp_page_size from 0021). The cursor has the same shape
--- as the Edge Function paging helper's ({c, i, d}, base64url).
--- Errors (the message starts with a code): not_teacher, class_not_found, year_not_found, invalid_cursor.
--- A class of another school, or one the caller is not assigned to, is "class_not_found" (the same answer).
---
--- Needs 0005, 0008 and 0021 applied first. Safe to re-run.
 -- assert_active_teacher() is the same function as in the teacher-lessons migration (US-045): whichever
 -- migration is applied first creates it, and the other one replaces it with the same text.
 
