@@ -1,4 +1,4 @@
--- 0052: copy a lesson into another term (US-052)
+-- 0053: copy a lesson into another term (US-052)
 --   duplicate_lesson(lesson, term | course)   one call: a new draft with the same title and description in the
 --                                             target course, its materials copied in the same order, and
 --                                             copied_from_lesson_id pointing back at the original
@@ -38,7 +38,7 @@ BEGIN
   IF to_regprocedure('public.teacher_course_ids()') IS NULL THEN missing := missing || '0008 (teacher_course_ids)'::text; END IF;
   IF to_regprocedure('public.lesson_materials_set_order()') IS NULL THEN missing := missing || '0044 (lesson materials)'::text; END IF;
   IF array_length(missing, 1) > 0 THEN
-    RAISE EXCEPTION '0052 needs these applied first: %', array_to_string(missing, ', ');
+    RAISE EXCEPTION '0053 needs these applied first: %', array_to_string(missing, ', ');
   END IF;
 END $$;
 

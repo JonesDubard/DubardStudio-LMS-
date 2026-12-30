@@ -1,4 +1,4 @@
--- 0043 (US-061a): the student's feed. Published lessons, newest first and a page at a time,
+-- 0043: the student's feed. Published lessons, newest first and a page at a time,
 -- plus the assignments due soon, for the classes the student is enrolled in.
 --
 -- student_feed(p_page_size, p_cursor) answers:
@@ -14,8 +14,6 @@
 -- Who may call it: an active student of the school in their token. Everything else is refused.
 -- What they see: the same courses as the table rules (student_course_ids(), 0008): active
 -- enrollments, in the school of the token, in the academic year of the enrollment. Never drafts.
---
--- Safe to re-run. Needs 0008, 0009, 0021 and 0036.
 
 BEGIN;
 

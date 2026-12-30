@@ -1,10 +1,9 @@
--- 0042: my_lessons() also returns is_reusable (follows 0036)
+-- 0042: my_lessons() also returns is_reusable
 --
 -- The teacher's Library page lists the lessons marked reusable. Since 0036 it reads them through
 -- my_lessons(), which did not return is_reusable, so the Library was always empty.
 -- Same function as 0036 otherwise; the answer gets one more field per lesson.
 --
--- Safe to re-run. Needs 0036.
 
 BEGIN;
 
