@@ -33,7 +33,6 @@ export type ParentGrade = {
   title: string;
   subjectName: string;
   className: string;
-  releasedAt: string;
   scoreLabel: string;
   score: number | null;
   maxScore: number | null;
@@ -220,7 +219,6 @@ export function parentGradeFrom(row: GradeRow): ParentGrade {
     title: row.title,
     subjectName: row.subject_name,
     className: row.class_name,
-    releasedAt: row.released_at,
     scoreLabel: formatScore(score, maxScore),
     score,
     maxScore,
