@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPaperMarks,
   paperMarksError,
+  paperMarksNotice,
   paperMarksSaved,
 } from "../../lib/assessments/paper-marks";
 import { createAssessmentSchema } from "../../lib/assessments/schema";
@@ -69,7 +70,29 @@ describe("paperMarksError", () => {
     expect(paperMarksError("invalid_input: give between 1 and 300 marks")).toBe(
       "Give between 1 and 300 marks.",
     );
-    expect(paperMarksError("something else")).toBe("something else");
+  });
+
+  it("hides unexpected database messages", () => {
+    expect(paperMarksError('relation "x" does not exist')).toBe("The marks could not be saved. Try again.");
+  });
+});
+
+describe("paperMarksNotice", () => {
+  const rows = [
+    { studentId: A, score: "15", feedback: "" },
+    { studentId: B, score: "", feedback: "Absent" },
+    { studentId: C, score: "", feedback: "" },
+  ];
+
+  it("says what was saved, what was left empty, and that feedback-only rows need a score", () => {
+    expect(paperMarksNotice(rows, 2, false)).toBe(
+      "2 marks saved. 1 student was left empty and not saved. Students and parents see marks once released. " +
+        "1 student has feedback but no score, so it can't be released until a score is added.",
+    );
+  });
+
+  it("on release, says how many were released", () => {
+    expect(paperMarksNotice(rows.slice(0, 1), 1, true)).toBe("1 mark saved and released.");
   });
 });
 

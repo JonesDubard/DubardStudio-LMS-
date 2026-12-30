@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { paperMarksNotice } from "@/lib/assessments/paper-marks";
 import { saveGrades } from "@/lib/queries/assessments";
 import type { GradeRosterRow } from "@/lib/types/assessments";
 import { alertError, buttonPrimary, buttonSecondary, fieldControl, fieldControlBase, surfaceCard } from "@/lib/ui/styles";
@@ -33,23 +34,19 @@ export function GradeRosterForm({
     setError(null);
     setNotice(null);
     setPending(true);
-    const result = await saveGrades(
-      assessmentId,
-      rows.map((row) => ({
-        studentId: row.studentId,
-        studentName: row.studentName,
-        score: row.score,
-        feedback: row.feedback,
-      })),
-      release,
-    );
+    const marks = rows.map((row) => ({
+      studentId: row.studentId,
+      studentName: row.studentName,
+      score: row.score,
+      feedback: row.feedback,
+    }));
+    const result = await saveGrades(assessmentId, marks, release);
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
-    const saved = `${result.saved} ${result.saved === 1 ? "mark" : "marks"} saved`;
-    setNotice(release ? `${saved} and released.` : `${saved}. Students and parents see them once released.`);
+    setNotice(paperMarksNotice(marks, result.saved, release));
     router.refresh();
   }
 

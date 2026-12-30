@@ -97,8 +97,38 @@ export function paperMarksError(message: string): string {
     case "invalid_input":
       return detail(message) || "Check the marks and try again.";
     default:
-      return message;
+      // Not one of ours: don't show database details to the teacher. saveGrades() logs it.
+      return "The marks could not be saved. Try again.";
   }
+}
+
+/**
+ * The message after a save: how many marks were saved (and released), how many students were left
+ * empty, and a hint that feedback-only rows stay hidden until they get a score.
+ */
+export function paperMarksNotice(rows: GradeInput[], saved: number, release: boolean): string {
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const parts = [`${plural(saved, "mark", "marks")} saved${release ? " and released" : ""}.`];
+
+  const empty = rows.filter((row) => row.score.trim() === "" && row.feedback.trim() === "").length;
+  if (empty > 0) {
+    parts.push(`${plural(empty, "student was", "students were")} left empty and not saved.`);
+  }
+
+  if (!release) {
+    const feedbackOnly = rows.filter(
+      (row) => row.score.trim() === "" && row.feedback.trim() !== "",
+    ).length;
+    parts.push("Students and parents see marks once released.");
+    if (feedbackOnly > 0) {
+      parts.push(
+        `${plural(feedbackOnly, "student has", "students have")} feedback but no score, so ${
+          feedbackOnly === 1 ? "it" : "they"
+        } can't be released until a score is added.`,
+      );
+    }
+  }
+  return parts.join(" ");
 }
 
 /** The counts save_paper_marks() returns. */

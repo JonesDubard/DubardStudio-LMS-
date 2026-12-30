@@ -715,7 +715,13 @@ export async function saveGrades(
     p_marks: built.marks,
     p_release: release,
   });
-  if (error) return fail(paperMarksError(error.message));
+  if (error) {
+    const message = paperMarksError(error.message);
+    if (message === "The marks could not be saved. Try again.") {
+      console.error("save_paper_marks:", error.message);
+    }
+    return fail(message);
+  }
 
   revalidateReleasedGrade(assessmentId);
   return { ok: true, ...paperMarksSaved(data) };
