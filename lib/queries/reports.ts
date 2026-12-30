@@ -1,6 +1,3 @@
-/**
- * Report card aggregates. RLS scopes all reads; do not filter tenant_id here.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type QueryError = { message: string };
@@ -261,10 +258,10 @@ export async function getStudentReportData(
       linkIds.length === 0
         ? { data: [] as { id: string; subject_id: string }[], error: null }
         : await supabase
-            .from("class_subjects")
-            .select("id, subject_id")
-            .in("id", linkIds)
-            .returns<{ id: string; subject_id: string }[]>();
+          .from("class_subjects")
+          .select("id, subject_id")
+          .in("id", linkIds)
+          .returns<{ id: string; subject_id: string }[]>();
     const links = unwrap("class_subjects", linkResult);
     const subjectIdByLink = new Map(links.map((row) => [row.id, row.subject_id]));
 
@@ -273,10 +270,10 @@ export async function getStudentReportData(
       subjectIds.length === 0
         ? { data: [] as { id: string; name: string }[], error: null }
         : await supabase
-            .from("subjects")
-            .select("id, name")
-            .in("id", subjectIds)
-            .returns<{ id: string; name: string }[]>();
+          .from("subjects")
+          .select("id, name")
+          .in("id", subjectIds)
+          .returns<{ id: string; name: string }[]>();
     const subjectNameById = new Map(
       unwrap("subjects", subjectResult).map((row) => [row.id, row.name]),
     );
@@ -387,8 +384,8 @@ export async function listStudentReportTerms(
   const currentTerm =
     (currentYear
       ? allTerms.find(
-          (term) => term.academic_year_id === currentYear.id && term.is_current,
-        )
+        (term) => term.academic_year_id === currentYear.id && term.is_current,
+      )
       : null) ??
     allTerms.find((term) => term.is_current) ??
     null;
