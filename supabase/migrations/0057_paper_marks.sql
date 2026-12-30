@@ -4,24 +4,7 @@
 --                                                  {"student_id": uuid, "score": number|null, "feedback": text|null}.
 --                                                  Returns {"saved": n, "released": n, "skipped": n}.
 --
--- Rules
---   - The caller must be an active teacher of the school in their token (assert_active_teacher(), 0045).
---   - The assessment must be one the caller teaches (teacher_assessment_ids(), 0009), and a quiz, test or exam.
---     Assignments are graded from each submission (US-059). Any other id answers assessment_not_found.
---   - Archived assessments can't take new marks. Marks can be released only once the assessment is published,
---     so students and parents never see a mark for an assessment they can't see.
---   - Every student must be actively enrolled in the class and year of the assessment's course
---     (teacher_can_grade_student(), 0009: the same rule the grades table uses).
---   - A score is 0 or more and at most max_score. The grades trigger (0009) checks this too.
---   - The grades have no submission (submission_id stays empty).
---   - A row with no score and no feedback is skipped. Releasing needs a score on every row that is saved.
---   - Releasing follows US-059: released_at is set by the database, never cleared, and keeps its first value.
---     Saving without releasing leaves already released marks released.
---   - All or nothing: if any row is refused, nothing is saved.
---   - At most 300 rows a call; the same student may appear only once.
 --
--- Errors (the message starts with a code): invalid_input, assessment_not_found, not_paper, archived,
--- not_published, invalid_score, above_max, score_required, not_enrolled, not_teacher.
 -- Needs 0009 and 0045 applied first. Safe to re-run.
 
 BEGIN;

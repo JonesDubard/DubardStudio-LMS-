@@ -6,7 +6,6 @@ function isRealDay(value: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
-/** The day a paper quiz, test or exam was done in class: empty, or a real date as YYYY-MM-DD. */
 const assessedOnField = z
   .string()
   .trim()

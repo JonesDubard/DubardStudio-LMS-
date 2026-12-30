@@ -1,6 +1,5 @@
 import type { GradeInput } from "@/lib/types/assessments";
 
-/** One row for save_paper_marks() (0057). */
 export type PaperMark = {
   student_id: string;
   score: number | null;
@@ -16,10 +15,6 @@ function who(row: GradeInput): string {
   return row.studentName?.trim() || "a student";
 }
 
-/**
- * Checks the marks the teacher typed and builds the list for save_paper_marks().
- * Rows with no score and no feedback are left out. The database checks everything again.
- */
 export function buildPaperMarks(
   rows: GradeInput[],
   maxScore: number | null,
@@ -72,7 +67,6 @@ function detail(message: string): string {
   return rest ? `${rest.charAt(0).toUpperCase()}${rest.slice(1)}.` : "";
 }
 
-/** A message for the teacher from a save_paper_marks() error. */
 export function paperMarksError(message: string): string {
   const code = message.split(":", 1)[0]?.trim();
   switch (code) {
@@ -102,10 +96,6 @@ export function paperMarksError(message: string): string {
   }
 }
 
-/**
- * The message after a save: how many marks were saved (and released), how many students were left
- * empty, and a hint that feedback-only rows stay hidden until they get a score.
- */
 export function paperMarksNotice(rows: GradeInput[], saved: number, release: boolean): string {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const parts = [`${plural(saved, "mark", "marks")} saved${release ? " and released" : ""}.`];
@@ -122,8 +112,7 @@ export function paperMarksNotice(rows: GradeInput[], saved: number, release: boo
     parts.push("Students and parents see marks once released.");
     if (feedbackOnly > 0) {
       parts.push(
-        `${plural(feedbackOnly, "student has", "students have")} feedback but no score, so ${
-          feedbackOnly === 1 ? "it" : "they"
+        `${plural(feedbackOnly, "student has", "students have")} feedback but no score, so ${feedbackOnly === 1 ? "it" : "they"
         } can't be released until a score is added.`,
       );
     }
@@ -131,7 +120,6 @@ export function paperMarksNotice(rows: GradeInput[], saved: number, release: boo
   return parts.join(" ");
 }
 
-/** The counts save_paper_marks() returns. */
 export function paperMarksSaved(data: unknown): PaperMarksSaved {
   const value = (data ?? {}) as Partial<Record<keyof PaperMarksSaved, unknown>>;
   const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : 0);

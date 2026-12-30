@@ -441,9 +441,9 @@ export async function updateAssessment(
     parsed.data.assessedOn === undefined
       ? {}
       : {
-          assessed_on:
-            assessment.type === "assignment" ? null : parsed.data.assessedOn.trim() || null,
-        };
+        assessed_on:
+          assessment.type === "assignment" ? null : parsed.data.assessedOn.trim() || null,
+      };
 
   const { data, error } = await supabase
     .from("assessments")
@@ -685,8 +685,8 @@ export async function saveGradeDraft(
 }
 
 /**
- * Marks for a paper quiz, test or exam, for the whole class in one call (US-088).
- * save_paper_marks() (0057) checks the caller, the class and max_score, and saves all rows or none.
+ * Marks for a paper quiz, test or exam, for the whole class in one call.
+ * save_paper_marks() checks the caller, the class and max_score, and saves all rows or none.
  */
 export async function saveGrades(
   assessmentId: string,

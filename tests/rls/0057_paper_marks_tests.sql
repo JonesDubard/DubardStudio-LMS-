@@ -3,13 +3,6 @@
 --   Get-Content tests/rls/0057_paper_marks_tests.sql | docker exec -i supabase_db_dubardstudio-lms psql -U postgres -v ON_ERROR_STOP=1
 -- Each check prints "ok - ..."; the first failure stops the script with "FAIL - ...".
 --
--- What is checked, by task:
---   US-088.1  quiz, test and exam take marks; an assignment, an archived assessment and a draft (for release) don't
---   US-088.2  one call saves marks for many students, as grades with no submission; all or nothing;
---             saving again updates; a released mark stays released and keeps its first release time
---   US-088.3  a mark above max_score is refused, through the function and straight on the table
---   Release   students and parents see a mark only after it is released (US-059)
---   Callers   only an active teacher of the school who teaches the assessment; only students enrolled in its class
 \pset tuples_only on
 \pset format unaligned
 BEGIN;
