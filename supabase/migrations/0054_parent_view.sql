@@ -1,4 +1,4 @@
--- 0053: the parent view. A parent follows each of their children's work and lessons, read-only.
+-- 0054: the parent view. A parent follows each of their children's work and lessons, read-only.
 --
 -- Who may call them: an active parent of the school in their token (assert_active_parent()).
 -- Which children: only the caller's own linked children in this school who are still active students.
@@ -9,7 +9,7 @@
 -- and its child, so it cannot be reused for another list or another child.
 --
 -- Parents can't change anything: these functions only read, and the table rules give parents no
--- insert, update or delete (checked in tests/rls/0053_parent_view_tests.sql).
+-- insert, update or delete (checked in tests/rls/0054_parent_view_tests.sql).
 --
 
 BEGIN;

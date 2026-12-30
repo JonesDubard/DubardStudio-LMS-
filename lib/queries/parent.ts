@@ -1,5 +1,5 @@
 /**
- * Parent reads. Children, their work and their lessons come from the 0053 database functions
+ * Parent reads. Children, their work and their lessons come from the 0054 database functions
  * (parent_children_list, parent_child_work, parent_child_lessons), which check that the caller is an
  * active parent of the school and that the child is theirs. Grades still read the tables, where RLS
  * limits rows to the parent's linked children. Do not filter tenant_id here.
