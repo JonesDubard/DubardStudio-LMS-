@@ -1,12 +1,30 @@
 import { z } from "zod";
 import { ASSESSMENT_TYPES } from "@/lib/types/assessments";
 
+function isRealDay(value: string): boolean {
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}
+
+/** The day a paper quiz, test or exam was done in class: empty, or a real date as YYYY-MM-DD. */
+const assessedOnField = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      value === "" ||
+      (/^\d{4}-\d{2}-\d{2}$/.test(value) && isRealDay(value)),
+    "Enter a valid date.",
+  )
+  .optional();
+
 export const createAssessmentSchema = z
   .object({
     lessonId: z.string().uuid("Choose a lesson."),
     title: z.string().trim().min(1, "Title is required.").max(200),
     type: z.enum(ASSESSMENT_TYPES),
     dueDate: z.string(),
+    assessedOn: assessedOnField,
     maxScore: z.string(),
     instructions: z.string().max(2000, "Instructions must be 2000 characters or fewer.").optional(),
     publish: z.boolean(),
@@ -34,6 +52,7 @@ export const updateAssessmentSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required.").max(200),
     dueDate: z.string(),
+    assessedOn: assessedOnField,
     maxScore: z.string(),
     instructions: z
       .string()

@@ -39,6 +39,7 @@ export function CreateAssessmentForm({
     title: string;
     type: AssessmentType;
     dueDate: string | null;
+    assessedOn: string | null;
     maxScore: number | null;
     instructions: string | null;
   };
@@ -48,6 +49,7 @@ export function CreateAssessmentForm({
   const [type] = useState<AssessmentType>(initial?.type ?? "assignment");
   const [createType, setCreateType] = useState<AssessmentType>("assignment");
   const [dueDate, setDueDate] = useState(toDatetimeLocal(initial?.dueDate));
+  const [assessedOn, setAssessedOn] = useState(initial?.assessedOn ?? "");
   const [maxScore, setMaxScore] = useState(
     initial?.maxScore === null || initial?.maxScore === undefined
       ? ""
@@ -72,6 +74,7 @@ export function CreateAssessmentForm({
       title,
       type: createType,
       dueDate,
+      assessedOn: createType === "assignment" ? "" : assessedOn,
       maxScore,
       instructions,
       publish,
@@ -97,6 +100,7 @@ export function CreateAssessmentForm({
       title,
       type,
       dueDate,
+      assessedOn: type === "assignment" ? "" : assessedOn,
       maxScore,
       instructions,
     });
@@ -191,6 +195,24 @@ export function CreateAssessmentForm({
             onChange={(event) => setDueDate(event.target.value)}
           />
         </div>
+
+        {activeType !== "assignment" ? (
+          <div>
+            <label className={fieldLabel} htmlFor="assessment-assessed-on">
+              Date done in class (optional)
+            </label>
+            <input
+              id="assessment-assessed-on"
+              className={fieldClass}
+              type="date"
+              value={assessedOn}
+              onChange={(event) => setAssessedOn(event.target.value)}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              The day students sat this {activeType} on paper.
+            </p>
+          </div>
+        ) : null}
 
         <div>
           <label className={fieldLabel} htmlFor="assessment-max">

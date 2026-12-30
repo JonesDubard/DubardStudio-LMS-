@@ -17,8 +17,8 @@ export function GradeRosterForm({
 }) {
   const router = useRouter();
   const [rows, setRows] = useState(initialRows);
-  // Removed: bulk-submit not yet implemented; re-add when Server Action exists.
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   function update(studentId: string, field: "score" | "feedback", value: string) {
@@ -31,11 +31,13 @@ export function GradeRosterForm({
 
   async function save(release: boolean) {
     setError(null);
+    setNotice(null);
     setPending(true);
     const result = await saveGrades(
       assessmentId,
       rows.map((row) => ({
         studentId: row.studentId,
+        studentName: row.studentName,
         score: row.score,
         feedback: row.feedback,
       })),
@@ -46,6 +48,8 @@ export function GradeRosterForm({
       setError(result.error);
       return;
     }
+    const saved = `${result.saved} ${result.saved === 1 ? "mark" : "marks"} saved`;
+    setNotice(release ? `${saved} and released.` : `${saved}. Students and parents see them once released.`);
     router.refresh();
   }
 
@@ -59,6 +63,11 @@ export function GradeRosterForm({
       </div>
       {error ? (
         <p className={`${alertError} border-x-0 border-t-0 rounded-none`}>{error}</p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="border-b border-line px-4 py-3 text-sm text-ink-secondary sm:px-6">
+          {notice}
+        </p>
       ) : null}
       <div className="flex items-center justify-between border-b border-line px-4 py-3 md:hidden">
         <span className="text-xs font-medium text-ink-muted">

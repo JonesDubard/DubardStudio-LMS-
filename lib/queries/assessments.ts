@@ -5,6 +5,12 @@ import { revalidatePath } from "next/cache";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
 import { firstZodMessage } from "@/lib/academic/schema";
 import {
+  buildPaperMarks,
+  paperMarksError,
+  paperMarksSaved,
+  type PaperMarksSaved,
+} from "@/lib/assessments/paper-marks";
+import {
   createAssessmentSchema,
   updateAssessmentSchema,
   type CreateAssessmentInput,
@@ -31,6 +37,7 @@ type AssessmentRow = {
   title: string;
   instructions: string | null;
   due_date: string | null;
+  assessed_on: string | null;
   max_score: number | string | null;
   status: string;
   published_at: string | null;
@@ -55,7 +62,7 @@ type GradeRow = {
 };
 
 const ASSESSMENT_COLUMNS =
-  "id, course_id, lesson_id, type, title, instructions, due_date, max_score, status, published_at";
+  "id, course_id, lesson_id, type, title, instructions, due_date, assessed_on, max_score, status, published_at";
 
 function fail(error: string): { ok: false; error: string } {
   return { ok: false, error };
@@ -103,6 +110,7 @@ function toAssessment(row: AssessmentRow): TeacherAssessment {
     title: row.title,
     instructions: row.instructions,
     dueDate: row.due_date,
+    assessedOn: row.assessed_on,
     maxScore: asNumber(row.max_score),
     status: assessmentStatus(row.status),
     publishedAt: row.published_at,
@@ -360,6 +368,7 @@ export async function createAssessment(
     parsed.data.maxScore.trim() === "" ? null : Number(parsed.data.maxScore);
   const isAssignment = parsed.data.type === "assignment";
   const instructions = parsed.data.instructions?.trim() || null;
+  const assessedOn = isAssignment ? null : parsed.data.assessedOn?.trim() || null;
 
   const { data, error } = await supabase
     .from("assessments")
@@ -371,6 +380,7 @@ export async function createAssessment(
       title: parsed.data.title,
       instructions,
       due_date: dueDate,
+      assessed_on: assessedOn,
       max_score: maxScore,
       allow_text_entry: isAssignment,
       allow_file_upload: isAssignment,
@@ -426,6 +436,14 @@ export async function updateAssessment(
   const maxScore =
     parsed.data.maxScore.trim() === "" ? null : Number(parsed.data.maxScore);
   const instructions = parsed.data.instructions?.trim() || null;
+  // Left out by the caller: keep the date as it is.
+  const assessedOn =
+    parsed.data.assessedOn === undefined
+      ? {}
+      : {
+          assessed_on:
+            assessment.type === "assignment" ? null : parsed.data.assessedOn.trim() || null,
+        };
 
   const { data, error } = await supabase
     .from("assessments")
@@ -433,6 +451,7 @@ export async function updateAssessment(
       title: parsed.data.title,
       instructions,
       due_date: dueDate,
+      ...assessedOn,
       max_score: maxScore,
     })
     .eq("id", assessmentId)
@@ -665,11 +684,19 @@ export async function saveGradeDraft(
   return { ok: true };
 }
 
+/**
+ * Marks for a paper quiz, test or exam, for the whole class in one call (US-088).
+ * save_paper_marks() (0057) checks the caller, the class and max_score, and saves all rows or none.
+ */
 export async function saveGrades(
   assessmentId: string,
   grades: GradeInput[],
   release: boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<({ ok: true } & PaperMarksSaved) | { ok: false; error: string }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
+    return fail("That assessment is not available.");
+  }
+
   const supabase = await createClient();
   const session = await requireSession(supabase);
   if ("ok" in session) return session;
@@ -680,33 +707,18 @@ export async function saveGrades(
     return fail("Assignments are graded from each submission.");
   }
 
-  let wrote = 0;
-  for (const row of grades) {
-    if (row.score.trim() === "" && row.feedback.trim() === "") continue;
-    const numeric = row.score.trim() === "" ? null : Number(row.score);
-    if (numeric !== null && (!Number.isFinite(numeric) || numeric < 0)) {
-      return fail(`Enter a valid score for ${row.studentId}.`);
-    }
-    if (release && numeric === null) {
-      return fail("Enter a score before releasing.");
-    }
-    const rejected = await writeGrade(
-      supabase,
-      session.tenantId,
-      assessmentId,
-      row.studentId,
-      null,
-      numeric,
-      row.feedback.trim() === "" ? null : row.feedback.trim(),
-      release,
-    );
-    if (rejected) return rejected;
-    wrote += 1;
-  }
-  if (wrote === 0) return fail("Enter at least one score.");
+  const built = buildPaperMarks(grades, assessment.maxScore, release);
+  if (!built.ok) return built;
+
+  const { data, error } = await supabase.rpc("save_paper_marks", {
+    p_assessment_id: assessmentId,
+    p_marks: built.marks,
+    p_release: release,
+  });
+  if (error) return fail(paperMarksError(error.message));
 
   revalidateReleasedGrade(assessmentId);
-  return { ok: true };
+  return { ok: true, ...paperMarksSaved(data) };
 }
 
 const SUBMISSION_FILE_TYPES = new Set([

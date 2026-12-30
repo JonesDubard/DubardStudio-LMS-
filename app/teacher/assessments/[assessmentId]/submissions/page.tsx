@@ -48,6 +48,14 @@ export default async function AssessmentSubmissionsPage({
         <h1 className="mt-1 break-words text-xl font-semibold tracking-tight md:text-2xl">
           {assessment.title}
         </h1>
+        {assessment.assessedOn ? (
+          <p className="mt-1 text-sm text-ink-secondary">
+            Done in class on{" "}
+            {new Date(`${assessment.assessedOn}T00:00:00Z`).toLocaleDateString("en-GB", {
+              timeZone: "UTC",
+            })}
+          </p>
+        ) : null}
         {assessment.dueDate ? (
           <p className="mt-1 text-sm text-ink-secondary">
             Due {new Date(assessment.dueDate).toLocaleString("en-GB")}
