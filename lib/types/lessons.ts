@@ -26,6 +26,8 @@ export type Lesson = {
   course_id: string;
   title: string;
   description: string | null;
+  learning_objective: string | null;
+  key_summary: string | null;
   is_reusable: boolean;
   status: LessonStatus;
   published_at: string | null;

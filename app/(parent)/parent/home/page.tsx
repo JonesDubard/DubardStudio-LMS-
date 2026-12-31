@@ -6,8 +6,15 @@ import { AssignmentCards, GradeCards } from "@/components/parent/ParentCards";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import {
+  attemptsLabel,
+  bestScoreLabel,
+  lessonCheckStatusLabel,
+  viewedLabel,
+} from "@/lib/lessons/progress";
 import { getAnnouncements } from "@/lib/queries/announcements";
-import { getParentView } from "@/lib/queries/parent";
+import { getParentChildProgress, getParentView } from "@/lib/queries/parent";
 import { createClient } from "@/lib/supabase/server";
 import { surfaceCard } from "@/lib/ui/styles";
 
@@ -61,6 +68,9 @@ export default async function ParentHomePage({
     getParentView(supabase, child),
     getAnnouncements(supabase, { role: "parent", limit: 3 }),
   ]);
+  const checkProgress = view.selected
+    ? await getParentChildProgress(supabase, view.selected.id)
+    : [];
 
   return (
     <>
@@ -123,6 +133,46 @@ export default async function ParentHomePage({
                         </p>
                         <p className="mt-1 text-xs text-ink-muted">
                           Opened {new Date(item.viewedAt).toLocaleString()}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold tracking-tight text-ink">
+                Lesson Check progress
+              </h2>
+              <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+              {checkProgress.length === 0 ? (
+                <p className="text-sm text-ink-secondary">
+                  No published lessons for {view.selected.name} yet.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {checkProgress.map((item) => (
+                    <li key={item.lessonId}>
+                      <Link
+                        href={`/parent/lessons/${item.lessonId}?child=${encodeURIComponent(view.selected!.id)}`}
+                        className={`${surfaceCard} block p-4`}
+                      >
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emeraldBrand">
+                          {item.className} · {item.subjectName}
+                        </p>
+                        <p className="mt-1 font-semibold tracking-tight text-ink">
+                          {item.title}
+                        </p>
+                        <p className="mt-1 text-xs text-ink-muted">
+                          Viewed {viewedLabel(item.viewed)} · {lessonCheckStatusLabel(item.status)}
+                          {item.hasCheck
+                            ? ` · Attempts ${attemptsLabel(item.attemptsUsed, item.hasCheck)} · Best score ${
+                                item.bestScorePercent === null
+                                  ? "—"
+                                  : `${bestScoreLabel(item.bestScorePercent)}%`
+                              }`
+                            : ""}
                         </p>
                       </Link>
                     </li>

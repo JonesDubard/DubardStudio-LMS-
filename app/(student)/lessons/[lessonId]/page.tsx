@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LessonCheckPanel } from "@/components/student/LessonCheckPanel";
 import { LessonDownloadButton } from "@/components/student/LessonDownloadButton";
 import { MaterialRow } from "@/components/student/MaterialRow";
 import { SaveOfflineButton } from "@/components/student/SaveOfflineButton";
@@ -11,6 +12,7 @@ import {
   getStudentLessonAssessments,
 } from "@/lib/queries/student";
 import { recordStudentLessonView } from "@/lib/lessons/views";
+import { getStudentLessonCheck } from "@/lib/queries/student-check";
 import { createClient } from "@/lib/supabase/server";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
@@ -55,6 +57,7 @@ export default async function LessonPage({
   if (!lesson) notFound();
   await recordStudentLessonView(supabase, lessonId);
   const assessments = await getStudentLessonAssessments(supabase, lessonId);
+  const lessonCheck = await getStudentLessonCheck(supabase, lessonId);
 
   const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] =
     await Promise.all([supabase.auth.getUser(), supabase.auth.getSession()]);
@@ -174,6 +177,42 @@ export default async function LessonPage({
             </div>
           )}
         </section>
+
+        {lesson.learningObjective ? (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold tracking-tight text-ink">
+              Learning Objective
+            </h2>
+            <p className="whitespace-pre-wrap break-words text-base leading-8 text-ink">
+              {lesson.learningObjective}
+            </p>
+          </section>
+        ) : null}
+
+        {lesson.keySummary ? (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold tracking-tight text-ink">
+              Key Summary
+            </h2>
+            <p className="whitespace-pre-wrap break-words text-base leading-8 text-ink">
+              {lesson.keySummary}
+            </p>
+          </section>
+        ) : null}
+
+        {lessonCheck.ok && lessonCheck.check.has_check ? (
+          <LessonCheckPanel
+            lessonId={lessonId}
+            initial={lessonCheck.check}
+            loadError={null}
+          />
+        ) : !lessonCheck.ok ? (
+          <LessonCheckPanel
+            lessonId={lessonId}
+            initial={null}
+            loadError={lessonCheck.error}
+          />
+        ) : null}
 
         <Link href="/feed" className={`${buttonSecondary} w-full sm:w-auto`}>
           Back to Learning Feed

@@ -10,6 +10,10 @@ import {
   listChildLessonActivity,
   type LessonActivityItem,
 } from "@/lib/lessons/views";
+import {
+  parseParentChildProgress,
+  type ParentLessonProgress,
+} from "@/lib/lessons/progress";
 
 type QueryError = { message: string };
 
@@ -166,6 +170,18 @@ export async function getParentChildren(
 ): Promise<{ children: ParentChild[]; selected: ParentChild | null }> {
   const children = await linkedChildren(supabase);
   return { children, selected: pickChild(children, childId) };
+}
+
+/** Lesson Check progress for a linked child. Uses parent_child_progress only. */
+export async function getParentChildProgress(
+  supabase: SupabaseClient,
+  childId: string,
+): Promise<ParentLessonProgress[]> {
+  const { data, error } = await supabase.rpc("parent_child_progress", {
+    p_child_id: childId,
+  });
+  if (error) throw new Error(`parent_child_progress: ${error.message}`);
+  return parseParentChildProgress(data);
 }
 
 async function subjectByCourse(
