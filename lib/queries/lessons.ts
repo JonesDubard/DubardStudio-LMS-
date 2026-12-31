@@ -1,7 +1,3 @@
-/**
- * Teacher lesson reads. RLS applies the JWT tenant_id. Do not filter tenant_id here.
- * Assigned courses come from teacher_assignments.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Course,

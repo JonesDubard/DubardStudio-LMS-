@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { paperMarksNotice } from "@/lib/assessments/paper-marks";
 import { saveGrades } from "@/lib/queries/assessments";
 import type { GradeRosterRow } from "@/lib/types/assessments";
 import { alertError, buttonPrimary, buttonSecondary, fieldControl, fieldControlBase, surfaceCard } from "@/lib/ui/styles";
@@ -17,8 +18,8 @@ export function GradeRosterForm({
 }) {
   const router = useRouter();
   const [rows, setRows] = useState(initialRows);
-  // Removed: bulk-submit not yet implemented; re-add when Server Action exists.
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   function update(studentId: string, field: "score" | "feedback", value: string) {
@@ -31,21 +32,21 @@ export function GradeRosterForm({
 
   async function save(release: boolean) {
     setError(null);
+    setNotice(null);
     setPending(true);
-    const result = await saveGrades(
-      assessmentId,
-      rows.map((row) => ({
-        studentId: row.studentId,
-        score: row.score,
-        feedback: row.feedback,
-      })),
-      release,
-    );
+    const marks = rows.map((row) => ({
+      studentId: row.studentId,
+      studentName: row.studentName,
+      score: row.score,
+      feedback: row.feedback,
+    }));
+    const result = await saveGrades(assessmentId, marks, release);
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    setNotice(paperMarksNotice(marks, result.saved, release));
     router.refresh();
   }
 
@@ -59,6 +60,11 @@ export function GradeRosterForm({
       </div>
       {error ? (
         <p className={`${alertError} border-x-0 border-t-0 rounded-none`}>{error}</p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="border-b border-line px-4 py-3 text-sm text-ink-secondary sm:px-6">
+          {notice}
+        </p>
       ) : null}
       <div className="flex items-center justify-between border-b border-line px-4 py-3 md:hidden">
         <span className="text-xs font-medium text-ink-muted">

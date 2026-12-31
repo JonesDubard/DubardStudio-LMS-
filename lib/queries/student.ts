@@ -1,8 +1,3 @@
-/**
- * Student feed and lesson reads.
- * RLS applies the JWT tenant and the student's enrollments.
- * Do not filter student_id or tenant_id here.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type QueryError = { message: string };
@@ -215,10 +210,6 @@ async function studentDisplayName(supabase: SupabaseClient): Promise<string> {
   return result.data?.full_name ?? "";
 }
 
-/**
- * Courses for the signed-in student's active enrollments.
- * RLS already limits enrollments to that student and courses to the tenant.
- */
 async function enrolledCourses(
   supabase: SupabaseClient,
 ): Promise<{ enrolled: boolean; courses: EnrolledCourse[] }> {
@@ -950,65 +941,55 @@ export async function getStudentCourseLessons(
   };
 }
 
-/** Released grades for the signed-in student, grouped by class and subject. */
-export async function getStudentGradeGroups(
-  supabase: SupabaseClient,
-): Promise<StudentGradeGroup[]> {
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError) throw new Error(`auth: ${userError.message}`);
-  if (!userData.user) return [];
+type StudentGradeRow = {
+  id: string;
+  title: string;
+  score: number | string | null;
+  max_score: number | string | null;
+  feedback: string | null;
+  class_name: string;
+  subject_name: string;
+};
 
-  const gradeResult = await supabase
-    .from("grades")
-    .select("id, assessment_id, score, feedback, released_at")
-    .eq("student_id", userData.user.id)
-    .not("released_at", "is", null)
-    .not("score", "is", null)
-    .order("released_at", { ascending: false })
-    .returns<
-      {
-        id: string;
-        assessment_id: string;
-        score: number | string | null;
-        feedback: string | null;
-      }[]
-    >();
-  const grades = unwrap("grades", gradeResult);
-  if (grades.length === 0) return [];
-
-  const assessmentResult = await supabase
-    .from("assessments")
-    .select("id, course_id, title, max_score")
-    .in(
-      "id",
-      unique(grades.map((grade) => grade.assessment_id)),
-    )
-    .returns<
-      { id: string; course_id: string; title: string; max_score: number | string | null }[]
-    >();
-  const assessments = unwrap("assessments", assessmentResult);
-  const assessmentById = new Map(assessments.map((row) => [row.id, row]));
-  const { courses } = await enrolledCourses(supabase);
-  const courseById = new Map(courses.map((course) => [course.id, course]));
-
+/** Groups one page of grade rows by class and subject, keeping the newest-first order inside each. */
+export function groupStudentGrades(rows: StudentGradeRow[]): StudentGradeGroup[] {
   const groups = new Map<string, StudentGrade[]>();
-  for (const grade of grades) {
-    const assessment = assessmentById.get(grade.assessment_id);
-    const course = assessment ? courseById.get(assessment.course_id) : undefined;
-    const heading = course ? `${course.className} · ${course.subjectName}` : "Class";
-    const feedback = grade.feedback?.trim() ?? "";
-    const item: StudentGrade = {
-      id: grade.id,
-      title: assessment?.title ?? "Assessment",
-      scoreLabel: scoreLabel(grade.score, assessment?.max_score ?? null),
-      score: scoreValue(grade.score),
-      maxScore: scoreValue(assessment?.max_score ?? null),
-      feedback: feedback.length > 0 ? feedback : null,
-    };
+  for (const row of rows) {
+    const heading = `${row.class_name} · ${row.subject_name}`;
+    const feedback = row.feedback?.trim() ?? "";
     const list = groups.get(heading) ?? [];
-    list.push(item);
+    list.push({
+      id: row.id,
+      title: row.title,
+      scoreLabel: scoreLabel(row.score, row.max_score),
+      score: scoreValue(row.score),
+      maxScore: scoreValue(row.max_score),
+      feedback: feedback.length > 0 ? feedback : null,
+    });
     groups.set(heading, list);
   }
+  return [...groups.entries()].map(([heading, grades]) => ({ heading, grades }));
+}
 
-  return [...groups.entries()].map(([heading, items]) => ({ heading, grades: items }));
+export const STUDENT_GRADES_PAGE_SIZE = 20;
+
+export async function getStudentGradeGroups(
+  supabase: SupabaseClient,
+  cursor: string | null = null,
+): Promise<{ groups: StudentGradeGroup[]; nextCursor: string | null }> {
+  const { data, error } = await supabase.rpc("student_my_grades", {
+    p_page_size: STUDENT_GRADES_PAGE_SIZE,
+    p_cursor: cursor,
+  });
+  if (error) {
+    if (cursor && error.message.startsWith("invalid_cursor")) {
+      return getStudentGradeGroups(supabase, null);
+    }
+    throw new Error(`student_my_grades: ${error.message}`);
+  }
+  const answer = data as {
+    items: StudentGradeRow[];
+    paging: { page_size: number; next_cursor: string | null };
+  };
+  return { groups: groupStudentGrades(answer.items), nextCursor: answer.paging.next_cursor };
 }

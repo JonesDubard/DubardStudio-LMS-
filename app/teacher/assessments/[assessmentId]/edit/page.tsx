@@ -46,6 +46,7 @@ export default async function EditAssessmentPage({
             title: assessment.title,
             type: assessment.type,
             dueDate: assessment.dueDate,
+            assessedOn: assessment.assessedOn,
             maxScore: assessment.maxScore,
             instructions: assessment.instructions,
           }}

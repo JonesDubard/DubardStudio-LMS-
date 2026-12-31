@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getParentView } from "@/lib/queries/parent";
 import { createClient } from "@/lib/supabase/server";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
 export const metadata: Metadata = {
   title: "Parent Grades",
@@ -20,11 +20,16 @@ export const metadata: Metadata = {
 export default async function ParentGradesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ child?: string }>;
+  searchParams: Promise<{ child?: string; cursor?: string }>;
 }) {
-  const { child } = await searchParams;
+  const { child, cursor } = await searchParams;
   const supabase = await createClient();
-  const view = await getParentView(supabase, child);
+  const view = await getParentView(supabase, child, new Date(), {
+    grades: cursor || null,
+  });
+  const childQuery = view.selected
+    ? `child=${encodeURIComponent(view.selected.id)}`
+    : "";
 
   return (
     <>
@@ -59,6 +64,26 @@ export default async function ParentGradesPage({
             ) : (
               <GradeCards items={view.grades} />
             )}
+            {view.gradesNext || cursor ? (
+              <nav className="flex flex-wrap gap-3" aria-label="More grades">
+                {view.gradesNext ? (
+                  <Link
+                    href={`/parent/grades?${childQuery}&cursor=${encodeURIComponent(view.gradesNext)}`}
+                    className={`${buttonPrimary} w-full sm:w-auto`}
+                  >
+                    Older grades
+                  </Link>
+                ) : null}
+                {cursor ? (
+                  <Link
+                    href={`/parent/grades?${childQuery}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-secondary underline-offset-4 hover:underline"
+                  >
+                    Back to latest
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
           </>
         )}
       </main>
