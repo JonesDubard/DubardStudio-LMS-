@@ -12,6 +12,8 @@ export type TeacherAssessment = {
   title: string;
   instructions: string | null;
   dueDate: string | null;
+  /** The day a paper quiz, test or exam was done in class (YYYY-MM-DD). */
+  assessedOn: string | null;
   maxScore: number | null;
   status: AssessmentStatus;
   publishedAt: string | null;
@@ -40,6 +42,8 @@ export type GradeRosterRow = {
 
 export type GradeInput = {
   studentId: string;
+  /** Used only in error messages. */
+  studentName?: string;
   score: string;
   feedback: string;
 };
