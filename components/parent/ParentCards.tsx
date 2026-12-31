@@ -116,7 +116,7 @@ export function GradeCards({ items }: { items: ParentGrade[] }) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-                  {item.subjectName}
+                  {item.subjectName} · {item.className}
                 </p>
                 <h3 className="mt-1 break-words text-base font-semibold tracking-tight text-ink">
                   {item.title}

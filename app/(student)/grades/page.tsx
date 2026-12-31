@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { getStudentGradeGroups } from "@/lib/queries/student";
 import { createClient } from "@/lib/supabase/server";
-import { buttonSecondary } from "@/lib/ui/styles";
+import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
 
 function gradeTone(percentage: number) {
   if (percentage >= 80) {
@@ -30,9 +30,14 @@ export const metadata: Metadata = {
   title: "Grades",
 };
 
-export default async function StudentGradesPage() {
+export default async function StudentGradesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string }>;
+}) {
+  const { cursor } = await searchParams;
   const supabase = await createClient();
-  const groups = await getStudentGradeGroups(supabase);
+  const { groups, nextCursor } = await getStudentGradeGroups(supabase, cursor || null);
 
   return (
     <>
@@ -119,6 +124,26 @@ export default async function StudentGradesPage() {
             </section>
           ))
         )}
+        {nextCursor || cursor ? (
+          <nav className="flex flex-wrap gap-3" aria-label="More grades">
+            {nextCursor ? (
+              <Link
+                href={`/grades?cursor=${encodeURIComponent(nextCursor)}`}
+                className={`${buttonPrimary} w-full sm:w-auto`}
+              >
+                Older grades
+              </Link>
+            ) : null}
+            {cursor ? (
+              <Link
+                href="/grades"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-secondary underline-offset-4 hover:underline"
+              >
+                Back to latest
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
       </main>
     </>
   );
