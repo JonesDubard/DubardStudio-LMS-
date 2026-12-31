@@ -1,6 +1,6 @@
--- Tests for 0055: Lesson Checks. Practice only; grades tables stay untouched.
--- Run on a database with 0001-0055 applied; everything is rolled back at the end.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0055_lesson_checks_tests.sql
+-- Tests for 0058: Lesson Checks. Practice only; grades tables stay untouched.
+-- Run on a database with 0001-0058 applied; everything is rolled back at the end.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0058_lesson_checks_tests.sql
 \pset tuples_only on
 \pset format unaligned
 BEGIN;
@@ -372,5 +372,5 @@ SELECT rls_test.is('check attempts did not write grades, assessments, or submiss
   (SELECT count(*)::text FROM public.grades) || '/' || (SELECT count(*)::text FROM public.assessments) || '/' || (SELECT count(*)::text FROM public.submissions),
   (SELECT grades::text || '/' || assessments::text || '/' || submissions::text FROM rls_test.before_counts));
 
-\echo 'All 0055 tests passed. Rolling back.'
+\echo 'All 0058 tests passed. Rolling back.'
 ROLLBACK;

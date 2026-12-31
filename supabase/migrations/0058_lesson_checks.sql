@@ -1,4 +1,4 @@
--- 0055: Lesson Checks. Practice only. These tables are not read by report cards,
+-- 0058: Lesson Checks. Practice only. These tables are not read by report cards,
 -- assessments, submissions, or grades.
 --
 -- A lesson may have one check with 1 to 5 questions. A check with 0 questions is
@@ -29,7 +29,7 @@ BEGIN
     missing := missing || '0054 (parent_child_courses)'::text;
   END IF;
   IF array_length(missing, 1) > 0 THEN
-    RAISE EXCEPTION '0055 needs these applied first: %', array_to_string(missing, ', ');
+    RAISE EXCEPTION '0058 needs these applied first: %', array_to_string(missing, ', ');
   END IF;
 END $$;
 

@@ -1,5 +1,5 @@
--- Tests for 0056: School Admin Lesson Check progress.
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0056_school_admin_progress_tests.sql
+-- Tests for 0059: School Admin Lesson Check progress.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/rls/0059_school_admin_progress_tests.sql
 \pset tuples_only on
 \pset format unaligned
 BEGIN;
@@ -179,5 +179,5 @@ SELECT rls_test.is('school B admin does not see school A rows',
    WHERE r ->> 'lesson_title' <> 'B lesson'),
   '0');
 
-\echo 'All 0056 tests passed. Rolling back.'
+\echo 'All 0059 tests passed. Rolling back.'
 ROLLBACK;

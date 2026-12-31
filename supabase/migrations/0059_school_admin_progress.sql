@@ -1,16 +1,16 @@
--- 0056: School Admin Lesson Check progress. Practice only.
+-- 0059: School Admin Lesson Check progress. Practice only.
 -- school_admin_lesson_check_progress filters by class, subject, and term
--- for the caller's school. Needs 0055.
+-- for the caller's school. Needs 0058.
 
 BEGIN;
 
 DO $$
 BEGIN
   IF to_regprocedure('public.assert_active_school_admin()') IS NULL THEN
-    RAISE EXCEPTION '0056 needs 0055 (assert_active_school_admin)';
+    RAISE EXCEPTION '0059 needs 0058 (assert_active_school_admin)';
   END IF;
   IF to_regprocedure('public.lesson_check_progress_rows(uuid, uuid)') IS NULL THEN
-    RAISE EXCEPTION '0056 needs 0055 (lesson_check_progress_rows)';
+    RAISE EXCEPTION '0059 needs 0058 (lesson_check_progress_rows)';
   END IF;
 END $$;
 

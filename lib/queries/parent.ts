@@ -126,6 +126,18 @@ export async function getParentChildren(
   return { children, selected: pickChild(children, childId) };
 }
 
+/** Lesson Check progress for a linked child. Uses parent_child_progress only. */
+export async function getParentChildProgress(
+  supabase: SupabaseClient,
+  childId: string,
+): Promise<ParentLessonProgress[]> {
+  const { data, error } = await supabase.rpc("parent_child_progress", {
+    p_child_id: childId,
+  });
+  if (error) throw new Error(`parent_child_progress: ${error.message}`);
+  return parseParentChildProgress(data);
+}
+
 export type ParentWorkList = "upcoming" | "overdue";
 
 type PageAnswer<T> = {
