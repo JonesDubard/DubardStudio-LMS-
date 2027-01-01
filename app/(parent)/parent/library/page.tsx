@@ -5,7 +5,7 @@ import { ChildSwitcher, NoLinkedChildren } from "@/components/parent/ChildSwitch
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ResourceGrid } from "@/components/student/ResourceGrid";
 import { previewResources } from "@/lib/library/resources";
-import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import { LESSON_CHECK_STAFF_NOTE } from "@/lib/lessons/check-copy";
 import { lessonCheckStatusLabel } from "@/lib/lessons/progress";
 import { listChildLessonActivity } from "@/lib/lessons/views";
 import {
@@ -77,7 +77,7 @@ export default async function ParentLibraryPage({
                   offline on this device.
                 </p>
                 <p className="mt-1 text-sm text-ink-secondary">
-                  {LESSON_CHECK_PRACTICE_NOTE}
+                  {LESSON_CHECK_STAFF_NOTE}
                 </p>
               </div>
               {lessons.length === 0 ? (

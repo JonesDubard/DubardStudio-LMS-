@@ -6,7 +6,7 @@ import { AssignmentCards, GradeCards } from "@/components/parent/ParentCards";
 import { AnnouncementCard } from "@/components/shared/AnnouncementCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import { LESSON_CHECK_STAFF_NOTE } from "@/lib/lessons/check-copy";
 import {
   attemptsLabel,
   bestScoreLabel,
@@ -145,7 +145,7 @@ export default async function ParentHomePage({
               <h2 className="text-sm font-semibold tracking-tight text-ink">
                 Lesson Check progress
               </h2>
-              <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+              <p className="text-sm text-ink-secondary">{LESSON_CHECK_STAFF_NOTE}</p>
               {checkProgress.length === 0 ? (
                 <p className="text-sm text-ink-secondary">
                   No published lessons for {view.selected.name} yet.

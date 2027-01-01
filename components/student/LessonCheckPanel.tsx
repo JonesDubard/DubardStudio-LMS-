@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   LESSON_CHECK_OFFLINE,
-  LESSON_CHECK_PRACTICE_NOTE,
+  LESSON_CHECK_STUDENT_HINT,
 } from "@/lib/lessons/check-copy";
 import {
   answersComplete,
@@ -172,7 +172,6 @@ export function LessonCheckPanel({
     return (
       <section className={`${surfaceCard} space-y-3 p-5`}>
         <h2 className="text-base font-semibold tracking-tight text-ink">Lesson Check</h2>
-        <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
         <p role="status" className="text-sm text-ink">
           {LESSON_CHECK_OFFLINE}
         </p>
@@ -184,7 +183,6 @@ export function LessonCheckPanel({
     return (
       <section className={`${surfaceCard} space-y-3 p-5`}>
         <h2 className="text-base font-semibold tracking-tight text-ink">Lesson Check</h2>
-        <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
         <p role="alert" className={alertError}>
           The Lesson Check could not be loaded. Lesson reading is still available.
         </p>
@@ -201,7 +199,7 @@ export function LessonCheckPanel({
     <section className={`${surfaceCard} space-y-4 p-5`}>
       <div>
         <h2 className="text-base font-semibold tracking-tight text-ink">Lesson Check</h2>
-        <p className="mt-2 text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+        <p className="mt-2 text-sm text-ink-secondary">{LESSON_CHECK_STUDENT_HINT}</p>
       </div>
 
       {showReveal ? (

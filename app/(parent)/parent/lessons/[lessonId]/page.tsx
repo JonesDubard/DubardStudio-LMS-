@@ -6,7 +6,7 @@ import { MaterialRow } from "@/components/student/MaterialRow";
 import { SaveOfflineButton } from "@/components/student/SaveOfflineButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
-import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import { LESSON_CHECK_STAFF_NOTE } from "@/lib/lessons/check-copy";
 import {
   attemptsLabel,
   bestScoreLabel,
@@ -142,7 +142,7 @@ export default async function ParentLessonPage({
             <h2 className="text-base font-semibold tracking-tight text-ink">
               Lesson Check progress
             </h2>
-            <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+            <p className="text-sm text-ink-secondary">{LESSON_CHECK_STAFF_NOTE}</p>
             <p className="text-sm text-ink">
               Viewed {viewedLabel(progress.viewed)}
               {progress.viewedAt

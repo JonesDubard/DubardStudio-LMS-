@@ -4,7 +4,7 @@ import { LessonCheckEditor } from "@/components/teacher/LessonCheckEditor";
 import { LessonEditorForm } from "@/components/teacher/LessonEditorForm";
 import { TeacherStatusBadge } from "@/components/teacher/TeacherStatusBadge";
 import { buttonPrimary, buttonSecondary } from "@/lib/ui/styles";
-import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import { LESSON_CHECK_STAFF_NOTE } from "@/lib/lessons/check-copy";
 import {
   attemptsLabel,
   bestScoreLabel,
@@ -124,7 +124,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               <h2 className="text-base font-semibold tracking-tight">
                 Student progress
               </h2>
-              <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+              <p className="text-sm text-ink-secondary">{LESSON_CHECK_STAFF_NOTE}</p>
               {studentProgress.length === 0 ? (
                 <p className="border border-line bg-surface px-4 py-6 text-sm">
                   No enrolled students for this lesson yet.

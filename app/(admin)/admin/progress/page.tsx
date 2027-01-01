@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable } from "@/components/shared/DataTable";
+import { LESSON_CHECK_ADMIN_NOTE } from "@/lib/lessons/check-copy";
 import {
   attemptsLabel,
   bestScoreLabel,
@@ -66,7 +67,7 @@ export default async function AdminProgressPage({
           Lesson Check progress
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Lesson Checks are practice only and do not count toward report cards.
+          {LESSON_CHECK_ADMIN_NOTE}
         </p>
       </header>
 

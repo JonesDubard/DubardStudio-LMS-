@@ -9,7 +9,7 @@ import {
 } from "@/app/teacher/lessons/check-actions";
 import {
   LESSON_CHECK_LOCKED,
-  LESSON_CHECK_PRACTICE_NOTE,
+  LESSON_CHECK_STAFF_NOTE,
 } from "@/lib/lessons/check-copy";
 import {
   MAX_LESSON_CHECK_QUESTIONS,
@@ -170,7 +170,7 @@ export function LessonCheckEditor({
   return (
     <section className={`${surfaceCard} mt-6 p-6`}>
       <h2 className="text-lg font-semibold">Lesson Check</h2>
-      <p className="mt-2 text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+      <p className="mt-2 text-sm text-ink-secondary">{LESSON_CHECK_STAFF_NOTE}</p>
 
       {!canManage ? (
         <p className="mt-4 text-sm text-ink-secondary">
