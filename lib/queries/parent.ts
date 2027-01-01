@@ -4,6 +4,10 @@ import {
   listChildLessonActivity,
   type LessonActivityItem,
 } from "@/lib/lessons/views";
+import {
+  parseParentChildProgress,
+  type ParentLessonProgress,
+} from "@/lib/lessons/progress";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,6 +124,18 @@ export async function getParentChildren(
 ): Promise<{ children: ParentChild[]; selected: ParentChild | null }> {
   const children = await linkedChildren(supabase);
   return { children, selected: pickChild(children, childId) };
+}
+
+/** Lesson Check progress for a linked child. Uses parent_child_progress only. */
+export async function getParentChildProgress(
+  supabase: SupabaseClient,
+  childId: string,
+): Promise<ParentLessonProgress[]> {
+  const { data, error } = await supabase.rpc("parent_child_progress", {
+    p_child_id: childId,
+  });
+  if (error) throw new Error(`parent_child_progress: ${error.message}`);
+  return parseParentChildProgress(data);
 }
 
 export type ParentWorkList = "upcoming" | "overdue";

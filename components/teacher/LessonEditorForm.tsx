@@ -237,6 +237,8 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
         : {
             title: props.lesson.title,
             description: props.lesson.description ?? "",
+            learning_objective: props.lesson.learning_objective ?? "",
+            key_summary: props.lesson.key_summary ?? "",
             is_reusable: props.lesson.is_reusable,
           },
   });
@@ -358,6 +360,8 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
       : "Save Draft";
   const titleError = form.formState.errors.title?.message;
   const descriptionError = form.formState.errors.description?.message;
+  const objectiveError = form.formState.errors.learning_objective?.message;
+  const summaryError = form.formState.errors.key_summary?.message;
   const courseError =
     "course_id" in form.formState.errors
       ? form.formState.errors.course_id?.message
@@ -496,6 +500,40 @@ export function LessonEditorForm(props: LessonEditorFormProps) {
             {...form.register("description")}
           />
           <FieldError message={descriptionError} />
+        </div>
+
+        <div className="mt-5">
+          <label
+            className={fieldLabel}
+            htmlFor="lesson-learning-objective"
+          >
+            Learning Objective
+          </label>
+          <textarea
+            id="lesson-learning-objective"
+            rows={3}
+            className={fieldControl}
+            aria-invalid={objectiveError ? true : undefined}
+            {...form.register("learning_objective")}
+          />
+          <FieldError message={objectiveError} />
+        </div>
+
+        <div className="mt-5">
+          <label
+            className={fieldLabel}
+            htmlFor="lesson-key-summary"
+          >
+            Key Summary
+          </label>
+          <textarea
+            id="lesson-key-summary"
+            rows={3}
+            className={fieldControl}
+            aria-invalid={summaryError ? true : undefined}
+            {...form.register("key_summary")}
+          />
+          <FieldError message={summaryError} />
         </div>
 
         <div className="mt-5">

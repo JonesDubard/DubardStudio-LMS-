@@ -13,7 +13,7 @@ type QueryError = { message: string };
 const COURSE_COLUMNS =
   "id, tenant_id, class_subject_id, term_id, name, created_at";
 const LESSON_COLUMNS =
-  "id, tenant_id, course_id, title, description, is_reusable, status, published_at, created_by, created_at, updated_at";
+  "id, tenant_id, course_id, title, description, learning_objective, key_summary, is_reusable, status, published_at, created_by, created_at, updated_at";
 const CLASS_SUBJECT_COLUMNS = "id, class_id, subject_id";
 const NAMED_COLUMNS = "id, name";
 

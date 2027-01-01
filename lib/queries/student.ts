@@ -89,6 +89,8 @@ export type StudentLessonDetails = {
   id: string;
   title: string;
   description: string | null;
+  learningObjective: string | null;
+  keySummary: string | null;
   publishedAt: string | null;
   className: string;
   subjectName: string;
@@ -617,7 +619,7 @@ export async function getLessonDetails(
 
   const lessonResult = await supabase
     .from("lessons")
-    .select("id, course_id, title, description, published_at")
+    .select("id, course_id, title, description, learning_objective, key_summary, published_at")
     .eq("id", lessonId)
     .eq("status", "published")
     .maybeSingle<{
@@ -625,6 +627,8 @@ export async function getLessonDetails(
       course_id: string;
       title: string;
       description: string | null;
+      learning_objective: string | null;
+      key_summary: string | null;
       published_at: string | null;
     }>();
   if (lessonResult.error) {
@@ -708,6 +712,8 @@ export async function getLessonDetails(
     id: lesson.id,
     title: lesson.title,
     description: lesson.description,
+    learningObjective: lesson.learning_objective,
+    keySummary: lesson.key_summary,
     publishedAt: lesson.published_at,
     className,
     subjectName,

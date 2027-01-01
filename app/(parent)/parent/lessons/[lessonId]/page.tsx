@@ -6,6 +6,14 @@ import { MaterialRow } from "@/components/student/MaterialRow";
 import { SaveOfflineButton } from "@/components/student/SaveOfflineButton";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { readAccessTokenClaims } from "@/lib/auth/claims";
+import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import {
+  attemptsLabel,
+  bestScoreLabel,
+  lessonCheckStatusLabel,
+  viewedLabel,
+} from "@/lib/lessons/progress";
+import { getParentChildProgress, getParentChildren } from "@/lib/queries/parent";
 import { getLessonDetails } from "@/lib/queries/student";
 import { createClient } from "@/lib/supabase/server";
 import { buttonSecondary } from "@/lib/ui/styles";
@@ -52,6 +60,11 @@ export default async function ParentLessonPage({
   const supabase = await createClient();
   const lesson = await getLessonDetails(supabase, lessonId);
   if (!lesson) notFound();
+  const { selected } = await getParentChildren(supabase, child);
+  const progressRows = selected
+    ? await getParentChildProgress(supabase, selected.id)
+    : [];
+  const progress = progressRows.find((row) => row.lessonId === lessonId) ?? null;
 
   const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] =
     await Promise.all([supabase.auth.getUser(), supabase.auth.getSession()]);
@@ -68,8 +81,8 @@ export default async function ParentLessonPage({
       ? { userId, tenantId: claims.tenantId }
       : null;
 
-  const libraryHref = child
-    ? `/parent/library?child=${encodeURIComponent(child)}`
+  const libraryHref = selected
+    ? `/parent/library?child=${encodeURIComponent(selected.id)}`
     : "/parent/library";
 
   const paragraphs = (lesson.description ?? "")
@@ -101,6 +114,55 @@ export default async function ParentLessonPage({
         <p className="text-sm leading-6 text-ink-secondary">
           {formatPublished(lesson.publishedAt)}
         </p>
+
+        {progress?.learningObjective || lesson.learningObjective ? (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold tracking-tight text-ink">
+              Learning Objective
+            </h2>
+            <p className="whitespace-pre-wrap break-words text-base leading-8 text-ink">
+              {progress?.learningObjective || lesson.learningObjective}
+            </p>
+          </section>
+        ) : null}
+
+        {progress?.keySummary || lesson.keySummary ? (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold tracking-tight text-ink">
+              Key Summary
+            </h2>
+            <p className="whitespace-pre-wrap break-words text-base leading-8 text-ink">
+              {progress?.keySummary || lesson.keySummary}
+            </p>
+          </section>
+        ) : null}
+
+        {progress ? (
+          <section className="space-y-2">
+            <h2 className="text-base font-semibold tracking-tight text-ink">
+              Lesson Check progress
+            </h2>
+            <p className="text-sm text-ink-secondary">{LESSON_CHECK_PRACTICE_NOTE}</p>
+            <p className="text-sm text-ink">
+              Viewed {viewedLabel(progress.viewed)}
+              {progress.viewedAt
+                ? ` · ${new Date(progress.viewedAt).toLocaleString()}`
+                : ""}
+            </p>
+            <p className="text-sm text-ink">
+              Status {lessonCheckStatusLabel(progress.status)}
+            </p>
+            <p className="text-sm text-ink">
+              Attempts {progress.hasCheck ? attemptsLabel(progress.attemptsUsed, true) : "—"}
+            </p>
+            <p className="text-sm text-ink">
+              Best score{" "}
+              {progress.hasCheck && progress.bestScorePercent !== null
+                ? `${bestScoreLabel(progress.bestScorePercent)}%`
+                : "—"}
+            </p>
+          </section>
+        ) : null}
 
         <article>
           {paragraphs.length === 0 ? (

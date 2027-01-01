@@ -157,6 +157,8 @@ export async function createLesson(
       course_id: parsed.data.course_id,
       title: parsed.data.title,
       description: blankToNull(parsed.data.description),
+      learning_objective: blankToNull(parsed.data.learning_objective),
+      key_summary: blankToNull(parsed.data.key_summary),
       is_reusable: parsed.data.is_reusable,
       status: publish ? "published" : "draft",
       created_by: session.userId,
@@ -194,12 +196,16 @@ export async function updateLesson(
   const changes: {
     title: string;
     description: string | null;
+    learning_objective: string | null;
+    key_summary: string | null;
     is_reusable: boolean;
     updated_at: string;
     status?: "published";
   } = {
     title: parsed.data.title,
     description: blankToNull(parsed.data.description),
+    learning_objective: blankToNull(parsed.data.learning_objective),
+    key_summary: blankToNull(parsed.data.key_summary),
     is_reusable: parsed.data.is_reusable,
     updated_at: now,
   };

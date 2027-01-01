@@ -5,8 +5,11 @@ import { ChildSwitcher, NoLinkedChildren } from "@/components/parent/ChildSwitch
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ResourceGrid } from "@/components/student/ResourceGrid";
 import { previewResources } from "@/lib/library/resources";
+import { LESSON_CHECK_PRACTICE_NOTE } from "@/lib/lessons/check-copy";
+import { lessonCheckStatusLabel } from "@/lib/lessons/progress";
 import { listChildLessonActivity } from "@/lib/lessons/views";
 import {
+  getParentChildProgress,
   getParentView,
   listParentPublishedLessons,
 } from "@/lib/queries/parent";
@@ -17,15 +20,6 @@ export const metadata: Metadata = {
   title: "Parent Library",
 };
 
-function formatPublished(value: string | null): string {
-  if (!value) return "Published";
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
 export default async function ParentLibraryPage({
   searchParams,
 }: {
@@ -34,15 +28,19 @@ export default async function ParentLibraryPage({
   const { child, cursor } = await searchParams;
   const supabase = await createClient();
   const view = await getParentView(supabase, child);
-  const [{ lessons, nextCursor }, activity] = view.selected
+  const [{ lessons, nextCursor }, activity, progress] = view.selected
     ? await Promise.all([
       listParentPublishedLessons(supabase, view.selected.id, cursor || null),
       listChildLessonActivity(supabase, view.selected.id, 50),
+      getParentChildProgress(supabase, view.selected.id),
     ])
-    : [{ lessons: [], nextCursor: null }, []];
+    : [{ lessons: [], nextCursor: null }, [], []];
   const childQuery = view.selected ? `child=${encodeURIComponent(view.selected.id)}` : "";
   const viewedAtByLesson = new Map(
     activity.map((item) => [item.lessonId, item.viewedAt]),
+  );
+  const statusByLesson = new Map(
+    progress.map((item) => [item.lessonId, item.status]),
   );
 
   const offlineHref = view.selected
@@ -78,6 +76,9 @@ export default async function ParentLibraryPage({
                   Open a published lesson for {view.selected.name} and save it
                   offline on this device.
                 </p>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  {LESSON_CHECK_PRACTICE_NOTE}
+                </p>
               </div>
               {lessons.length === 0 ? (
                 <p className={`${surfaceCard} px-4 py-5 text-sm text-ink-secondary`}>
@@ -103,6 +104,9 @@ export default async function ParentLibraryPage({
                             {viewedAtByLesson.get(lesson.id)
                               ? `Opened ${new Date(viewedAtByLesson.get(lesson.id)!).toLocaleString()}`
                               : "Not opened yet"}
+                            {statusByLesson.get(lesson.id)
+                              ? ` · ${lessonCheckStatusLabel(statusByLesson.get(lesson.id)!)}`
+                              : ""}
                           </p>
                         </Link>
                       </li>
